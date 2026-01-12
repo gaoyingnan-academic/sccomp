@@ -89,7 +89,6 @@
           ncol_X_random_eff
         );
       }
-
     /**
     * Build the per-category random-effect matrix for one block (slot).
     *
@@ -123,6 +122,19 @@
         M, n_groups, n_factors, 1, ncol,
         group_factor_indexes, raw_vec, sigma_vec, corr_chol
       );
+    }
+
+    array[] int rep_each(array[] int x, int K) {
+      int N = size(x);
+      array[N * K] int y;
+      int pos = 1;
+      for (n in 1:N) {
+        for (k in 1:K) {
+          y[pos] = x[n];
+          pos += 1;
+        }
+      }
+      return y;
     }
 
   // QR-based sum-to-zero functions removed - now using sum_to_zero_vector[K] type
