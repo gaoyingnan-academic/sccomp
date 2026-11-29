@@ -407,12 +407,20 @@ sccomp2_as_proportion_input <- function(data_for_model, pad = 0.5) {
   out
 }
 
-#' Dummy external basis (unused when use_external_basis = 0).
+#' Canonical Helmert basis (ILR ↔ CLR), matching Stan `canonical_Helmert`.
+#'
+#' Same construction as `helmert_basis()` in the LNM prototyping examples
+#' (`basis_and_permutation.R`) and `canonical_Helmert(M)` in
+#' `inst/stan/LNM_under_ILR.stan`.
 #'
 #' @keywords internal
 #' @noRd
-sccomp2_dummy_basis <- function(M) {
-  matrix(0, nrow = M, ncol = M - 1L)
+sccomp2_helmert_basis <- function(M) {
+  # M x (M-1): column i has i leading 1/sqrt(i*(i+1)), then -i/sqrt(...), then zeros
+  sapply(seq_len(M - 1L), function(i) {
+    denominator <- sqrt(i * (i + 1))
+    c(rep(1 / denominator, i), -i / denominator, rep(0, M - 1L - i))
+  })
 }
 
 #' Build empty / filled composition-RE blocks for LNM Stan.
@@ -697,8 +705,8 @@ sccomp2_data_spread_to_model_input <- function(data_spread,
     laplace_solver = 1L,
     taylor_K = 12L,
     taylor_s = 8L,
-    use_external_basis = 0L,
-    external_basis = sccomp2_dummy_basis(M),
+      use_external_basis = 0L,
+      external_basis = sccomp2_helmert_basis(M),
     # Book-keeping for downstream summaries (not Stan data)
     cell_group_names = colnames(y_mat),
     sample_names = sample_ids
