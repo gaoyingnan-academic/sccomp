@@ -152,7 +152,6 @@
 sccomp_estimate <- function(.data,
                             formula_composition = ~1,
                             formula_variability = ~1,
-                            formula_correlation = ~ 1,
                             
                             sample,
                             cell_group,
@@ -247,7 +246,6 @@ data_to_spread = function(.data, formula, .sample, .cell_group, .count, .groupin
 sccomp_estimate.Seurat <- function(.data,
                                    formula_composition = ~1,
                                    formula_variability = ~1,
-                                   formula_correlation = ~ 1,
                                    
                                    sample,
                                    cell_group,
@@ -348,8 +346,6 @@ sccomp_estimate.Seurat <- function(.data,
 sccomp_estimate.SingleCellExperiment <- function(.data,
                                                  formula_composition = ~1,
                                                  formula_variability = ~1,
-                                                 formula_correlation = ~ 1,
-                                                 
                                                  sample,
                                                  cell_group,
                                                  abundance = NULL,
@@ -450,8 +446,6 @@ sccomp_estimate.SingleCellExperiment <- function(.data,
 sccomp_estimate.DFrame <- function(.data,
                                    formula_composition = ~1,
                                    formula_variability = ~1,
-                                   formula_correlation = ~ 1,
-                                   
                                    sample,
                                    cell_group,
                                    abundance = NULL,
@@ -545,7 +539,6 @@ sccomp_estimate.DFrame <- function(.data,
 sccomp_estimate.data.frame <- function(.data,
                                        formula_composition = ~1,
                                        formula_variability = ~1,
-                                       formula_correlation = ~ 1,
                                        
                                        sample,
                                        cell_group,
@@ -771,9 +764,8 @@ sccomp_estimate.data.frame <- function(.data,
 #' @importFrom tidyr nesting
 #' @importFrom tidyr replace_na
 sccomp_glm_data_frame_raw = function(.data,
-                                     formula_composition = ~ 1,
+                                     formula_composition = ~ 1 ,
                                      formula_variability = ~ 1,
-                                     formula_correlation = ~ 1,
                                      
                                      sample,
                                      cell_group,
@@ -794,7 +786,6 @@ sccomp_glm_data_frame_raw = function(.data,
                                      exclude_mean_variability_association = FALSE,
                                      bimodal_mean_variability_association = FALSE,
                                      enable_loo = FALSE,
-                                     noise_model = "multi_beta_binomial",
                                      use_data = TRUE,
                                      cores = 4,
                                      mcmc_seed = sample_seed(),
@@ -872,7 +863,6 @@ sccomp_glm_data_frame_raw = function(.data,
       exclude_mean_variability_association = exclude_mean_variability_association,
       bimodal_mean_variability_association = bimodal_mean_variability_association,
       enable_loo = enable_loo,
-      noise_model = noise_model,
       use_data = use_data,
       cores = cores,
       test_composition_above_CLR_fold_change = test_composition_above_CLR_fold_change, .sample_cell_group_pairs_to_exclude = !!.sample_cell_group_pairs_to_exclude,
@@ -888,9 +878,8 @@ sccomp_glm_data_frame_raw = function(.data,
 }
 
 sccomp_glm_data_frame_counts = function(.data,
-                                        formula_composition = ~ 1,
+                                        formula_composition = ~ 1 ,
                                         formula_variability = ~ 1,
-                                        formula_correlation = ~ 1,
                                         
                                         sample,
                                         cell_group,
@@ -911,7 +900,6 @@ sccomp_glm_data_frame_counts = function(.data,
                                         exclude_mean_variability_association = FALSE,
                                         bimodal_mean_variability_association = FALSE,
                                         enable_loo = FALSE,
-                                        noise_model = "multi_beta_binomial",
                                         use_data = TRUE,
                                         cores = 4,
                                         mcmc_seed = sample_seed(),
@@ -1019,12 +1007,6 @@ sccomp_glm_data_frame_counts = function(.data,
   # prec_sd ~ normal(0,2);
   # prec_coeff ~ normal(0,5);
   
-  # If formula provided for correlation, enforcing the multinomial model
-  if(is.null(formula_correlation)|>not()){
-    noise_model = "multinomial_correlation"
-    message("sccomp says: for correlated residuals, the multinomial distribution is used; set `formula_correlation`=NULL to use multi-beta-binomial distribution")
-  }
-  
   message("sccomp says: estimation")
   
   data_for_model =
@@ -1053,7 +1035,6 @@ sccomp_glm_data_frame_counts = function(.data,
   
   # Preview fixed- and random-effect design matrices.
   message_design_matrices(data_for_model)
-  if(is.null(formula_correlation)|>not()) message(sprintf("sccomp says: the correlation design matrix has columns: %s", data_for_model$Xr %>% colnames %>% paste(collapse=", ")))
 
   
   # Force outliers, Get the truncation index
@@ -1080,10 +1061,6 @@ sccomp_glm_data_frame_counts = function(.data,
   data_for_model$exclude_mean_variability_association = exclude_mean_variability_association
   data_for_model$enable_loo = enable_loo
   
-  # placeholder for correlation design
-  data_for_model$R = data_for_model$A
-  data_for_model$Xr = data_for_model$Xa
-  
   # # Check that design matrix is not too big
   # if(ncol(data_for_model$X)>20)
   #   message("sccomp says: the design matrix has more than 20 columns. Possibly some numerical factors are erroneously of type character/factor.")
@@ -1093,7 +1070,7 @@ sccomp_glm_data_frame_counts = function(.data,
     
     # Run the first discovery phase with permissive false discovery rate
     fit_model(
-      paste0("glm_",noise_model),
+      "glm_multi_beta_binomial",
       cores= cores,
       quantile = CI,
       inference_method = inference_method,
@@ -1105,7 +1082,6 @@ sccomp_glm_data_frame_counts = function(.data,
         "beta", "alpha",
         "prec_intercept_1", "prec_slope_1", "prec_intercept_2", "prec_slope_2",
         "prec_sd",
-        "L_Omega", # new addition for correlation
         # Random effect outputs - one per slot
         paste0("random_effect_", seq_len(N_RE_SLOTS)),
         "log_lik"
