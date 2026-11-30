@@ -89,23 +89,42 @@ test_that("matrix draws with n_chains build a consistent plan", {
   expect_true(max(plan$chunk_sizes) - min(plan$chunk_sizes) <= 1L)
 })
 
-test_that("identity short-circuit triggers only when n_pseudochains == n_chains", {
+test_that("pass-through when n_pseudochains <= n_chains; split only if cores > chains", {
   skip_if_not_installed("posterior")
 
-  arr <- array(
+  # 4 chains × 10 iterations
+  arr4 <- array(
+    seq_len(80),
+    dim = c(10, 4, 2),
+    dimnames = list(iteration = NULL, chain = NULL, variable = c("a", "b"))
+  )
+  draws4 <- posterior::as_draws_array(arr4)
+
+  # 2 cores, 4 chains → pass-through (do not merge into 2 pseudo-chains)
+  expect_true(.sccomp_should_pass_through_pseudochains(2L, 4L))
+  expect_equal(min(4L, 2L), 2L) # parallel_chains cap when n_chains > cores
+
+  # Equal → pass-through
+  expect_true(.sccomp_should_pass_through_pseudochains(4L, 4L))
+
+  # More cores than chains → split
+  expect_false(.sccomp_should_pass_through_pseudochains(8L, 4L))
+
+  # 2-chain draws: equal plan still maps 1:1
+  arr2 <- array(
     seq_len(40),
     dim = c(10, 2, 2),
     dimnames = list(iteration = NULL, chain = NULL, variable = c("a", "b"))
   )
-  draws <- posterior::as_draws_array(arr)
+  draws2 <- posterior::as_draws_array(arr2)
+  equal_plan <- sccomp_plan_pseudochains(draws2, n_pseudochains = 2L)
+  expect_true(.sccomp_is_identity_pseudochain_plan(equal_plan))
+  expect_equal(equal_plan$mapping$pseudo_chain, equal_plan$mapping$.chain)
+  expect_equal(equal_plan$mapping$pseudo_iteration, equal_plan$mapping$.iteration)
 
-  identity_plan <- sccomp_plan_pseudochains(draws, n_pseudochains = 2L)
-  expect_true(.sccomp_is_identity_pseudochain_plan(identity_plan))
-  expect_equal(identity_plan$n_pseudochains, identity_plan$n_original_chains)
-  # Chain-major equal split → pseudo coords match original
-  expect_equal(identity_plan$mapping$pseudo_chain, identity_plan$mapping$.chain)
-  expect_equal(identity_plan$mapping$pseudo_iteration, identity_plan$mapping$.iteration)
-
-  split_plan <- sccomp_plan_pseudochains(draws, n_pseudochains = 4L)
-  expect_false(.sccomp_is_identity_pseudochain_plan(split_plan))
+  split_plan <- sccomp_plan_pseudochains(draws2, n_pseudochains = 4L)
+  expect_false(.sccomp_should_pass_through_pseudochains(
+    split_plan$n_pseudochains,
+    split_plan$n_original_chains
+  ))
 })

@@ -256,11 +256,12 @@ sccomp_map_gq_to_original_chains <- function(gq_draws,
 #' then returns GQ draws remapped to the original chain × iteration order.
 #' Pseudo-chain bookkeeping is not exposed on the return value.
 #'
-#' When \code{n_pseudochains == n_chains} (identity plan), fitted params are
-#' passed through unchanged — no CSV write, draws rebuild, or remap join —
-#' and GQ draws are returned as a \code{draws_df} (already in original chain
-#' order). When chunk sizes are unequal, fitted-params CSV paths (true
-#' lengths) are passed to CmdStan rather than a padded draws array.
+#' Pass-through (no split) when \code{n_pseudochains <= n_chains} after
+#' capping by \code{cores}; only split when \code{cores > n_chains}. On
+#' pass-through, \code{parallel_chains} is
+#' \code{min(n_chains, n_pseudochains)} so a 4-chain fit on 2 cores does not
+#' oversubscribe. When chunk sizes are unequal, fitted-params CSV paths
+#' (true lengths) are passed to CmdStan rather than a padded draws array.
 #'
 #' Not wired into existing BB \code{replicate_data} / predict / outlier
 #' paths (those still use CmdStanGQ + \code{$draws}/\code{$summary}).
@@ -272,7 +273,7 @@ sccomp_map_gq_to_original_chains <- function(gq_draws,
 #' @param cores Target number of pseudo-chains (default
 #'   \code{parallel::detectCores()}).
 #' @param n_pseudochains Override for the number of pseudo-chains; defaults
-#'   to \code{cores}.
+#'   to \code{cores}, then capped by \code{cores}.
 #' @param n_chains Original chain count when \code{fitted_params} is a
 #'   matrix.
 #' @param seed,output_dir,sig_figs Passed to
@@ -292,26 +293,23 @@ sccomp_generate_quantities_pseudochains <- function(model,
                                                     output_dir = NULL,
                                                     sig_figs = NULL,
                                                     ...) {
+  cores <- as.integer(cores)
   if (is.null(n_pseudochains)) {
     n_pseudochains <- cores
   }
+  # Cap requested parallelism by available cores
+  n_pseudochains <- min(as.integer(n_pseudochains), cores)
 
   # Resolve n_chains for matrix inputs; CmdStan fits / draws_* carry their own.
   if (is.matrix(fitted_params)) {
-    n_chains_eff <- n_chains
+    n_chains_eff <- as.integer(n_chains)
   } else {
-    n_chains_eff <- .sccomp_infer_n_chains(fitted_params)
+    n_chains_eff <- as.integer(.sccomp_infer_n_chains(fitted_params))
   }
 
-  plan <- sccomp_plan_pseudochains(
-    fitted_params,
-    n_pseudochains = n_pseudochains,
-    n_chains = n_chains_eff
-  )
-
-  # Identity: requested (or capped) pseudo-chains equal original chains.
-  # Pass fitted_params through — skip CSV write, draws rebuild, and remap join.
-  if (.sccomp_is_identity_pseudochain_plan(plan)) {
+  # Pass-through when we are not asking for more parallel units than chains.
+  # Only split (extra pseudo-chains) when cores > n_chains.
+  if (.sccomp_should_pass_through_pseudochains(n_pseudochains, n_chains_eff)) {
     gq <- sample_safe(
       model,
       generate_quantities_fx,
@@ -320,12 +318,19 @@ sccomp_generate_quantities_pseudochains <- function(model,
       seed = seed,
       output_dir = output_dir,
       sig_figs = sig_figs,
-      parallel_chains = plan$n_original_chains,
+      # Cap when n_chains > cores (e.g. 4 chains, 2 cores → parallel_chains = 2)
+      parallel_chains = min(n_chains_eff, n_pseudochains),
       threads_per_chain = 1L,
       ...
     )
     return(.sccomp_as_draws_df(gq))
   }
+
+  plan <- sccomp_plan_pseudochains(
+    fitted_params,
+    n_pseudochains = n_pseudochains,
+    n_chains = n_chains_eff
+  )
 
   split <- sccomp_split_draws_to_pseudochains(
     fitted_params,
@@ -542,14 +547,26 @@ sccomp2_generate_quantities <- function(.data = NULL,
 # Internal utilities
 # ---------------------------------------------------------------------------
 
-#' Identity plan: pseudo-chain count equals original chain count
+#' Pass-through when requested pseudo-chains do not exceed original chains
 #'
-#' Used to skip CSV write / draws rebuild / remap when no extra split is needed.
+#' Split only when \code{n_pseudochains > n_chains} (typically
+#' \code{cores > n_chains}). Equal or fewer → pass fitted params through.
 #'
 #' @keywords internal
 #' @noRd
+.sccomp_should_pass_through_pseudochains <- function(n_pseudochains, n_chains) {
+  isTRUE(as.integer(n_pseudochains) <= as.integer(n_chains))
+}
+
+#' @keywords internal
+#' @noRd
 .sccomp_is_identity_pseudochain_plan <- function(plan) {
-  isTRUE(plan$n_pseudochains == plan$n_original_chains)
+  # Kept for older tests / call sites; prefer
+  # `.sccomp_should_pass_through_pseudochains`.
+  .sccomp_should_pass_through_pseudochains(
+    plan$n_pseudochains,
+    plan$n_original_chains
+  )
 }
 
 #' @keywords internal
