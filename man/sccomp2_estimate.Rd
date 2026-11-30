@@ -15,6 +15,8 @@ sccomp2_estimate(
   cores = parallel::detectCores(),
   inference_method = "hmc",
   two_step = TRUE,
+  prior_sd_inflation_composition = 1,
+  prior_sd_inflation_covariance = 1,
   pad = 0.5,
   enable_loo = FALSE,
   enable_gof = FALSE,
@@ -59,6 +61,17 @@ proportions). Counts preferred.}
 
 \item{two_step}{Logical. If \code{TRUE} (default) and \code{abundance}
 is counts, run proportion warm-start then count fit.}
+
+\item{prior_sd_inflation_composition}{Positive scalar multiplied into
+warm-start composition (B / \code{beta}) prior SDs
+(\code{prior_mean_norm_sd}). Default \code{1} (no inflation). Values
+\code{> 1} loosen the count-step prior while keeping proportion
+posterior means as centres.}
+
+\item{prior_sd_inflation_covariance}{Positive scalar multiplied into
+warm-start covariance (C) prior SDs
+(\code{prior_diagV_norm_sd} and \code{prior_ltriV_norm_sd}). Default
+\code{1}. Same role as composition inflation for the VCoV axis.}
 
 \item{pad}{Numeric pad added to counts before normalising for the
 proportion warm-start (default \code{0.5}).}
@@ -115,7 +128,11 @@ axes:
 For count data, the default \strong{two-step} strategy (from the LNM
 prototyping pipeline) first fits padded proportions, then uses the
 posterior summaries as priors for the count (Laplace-marginal) fit.
-RDS/qs2 persistence of fits is intentionally omitted.
+Proportion posterior means are kept as prior centres; prior SDs for
+composition (B) and covariance (C) can be multiplied by inflation
+coefficients so the warm-start is less restrictive. Variability (A)
+scale priors are not inflated. RDS/qs2 persistence of fits is
+intentionally omitted.
 }
 \examples{
 print("cmdstanr is needed to run this example.")
