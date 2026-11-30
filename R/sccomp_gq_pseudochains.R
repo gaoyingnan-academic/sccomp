@@ -257,10 +257,13 @@ sccomp_map_gq_to_original_chains <- function(gq_draws,
 #' Pseudo-chain bookkeeping is not exposed on the return value.
 #'
 #' When \code{n_pseudochains == n_chains} (identity plan), fitted params are
-#' passed through unchanged — no CSV write, draws rebuild, or remap — and the
-#' CmdStanGQ object is returned as from a normal GQ call.
-#' When chunk sizes are unequal, fitted-params CSV paths (true lengths) are
-#' passed to CmdStan rather than a padded draws array.
+#' passed through unchanged — no CSV write, draws rebuild, or remap join —
+#' and GQ draws are returned as a \code{draws_df} (already in original chain
+#' order). When chunk sizes are unequal, fitted-params CSV paths (true
+#' lengths) are passed to CmdStan rather than a padded draws array.
+#'
+#' Not wired into existing BB \code{replicate_data} / predict / outlier
+#' paths (those still use CmdStanGQ + \code{$draws}/\code{$summary}).
 #'
 #' @param model A compiled CmdStanModel (GQ / generate-data program).
 #' @param fitted_params Draws or CmdStan fit (see
@@ -275,9 +278,8 @@ sccomp_map_gq_to_original_chains <- function(gq_draws,
 #' @param seed,output_dir,sig_figs Passed to
 #'   \code{generate_quantities}.
 #' @param ... Additional arguments to \code{generate_quantities}.
-#' @return Identity path: CmdStanGQ. Split path: \code{draws_df} of GQ
-#'   quantities remapped to original chain order (no pseudo-chain
-#'   attributes).
+#' @return A \code{draws_df} of GQ quantities in original chain order (no
+#'   pseudo-chain attributes).
 #' @keywords internal
 #' @noRd
 sccomp_generate_quantities_pseudochains <- function(model,
@@ -308,22 +310,21 @@ sccomp_generate_quantities_pseudochains <- function(model,
   )
 
   # Identity: requested (or capped) pseudo-chains equal original chains.
-  # Pass fitted_params through — skip CSV write, draws rebuild, and remap.
+  # Pass fitted_params through — skip CSV write, draws rebuild, and remap join.
   if (.sccomp_is_identity_pseudochain_plan(plan)) {
-    return(
-      sample_safe(
-        model,
-        generate_quantities_fx,
-        fitted_params = fitted_params,
-        data = data,
-        seed = seed,
-        output_dir = output_dir,
-        sig_figs = sig_figs,
-        parallel_chains = plan$n_original_chains,
-        threads_per_chain = 1L,
-        ...
-      )
+    gq <- sample_safe(
+      model,
+      generate_quantities_fx,
+      fitted_params = fitted_params,
+      data = data,
+      seed = seed,
+      output_dir = output_dir,
+      sig_figs = sig_figs,
+      parallel_chains = plan$n_original_chains,
+      threads_per_chain = 1L,
+      ...
     )
+    return(.sccomp_as_draws_df(gq))
   }
 
   split <- sccomp_split_draws_to_pseudochains(
@@ -353,7 +354,7 @@ sccomp_generate_quantities_pseudochains <- function(model,
     ...
   )
 
-  # Remapped draws only — no CmdStanGQ / plan / identity attrs on the return.
+  # Remapped draws_df only — no CmdStanGQ / plan / identity attrs.
   sccomp_map_gq_to_original_chains(gq, split$plan, format = "draws_df")
 }
 
