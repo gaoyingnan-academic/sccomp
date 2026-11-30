@@ -255,6 +255,8 @@ sccomp_map_gq_to_original_chains <- function(gq_draws,
 #' \code{parallel_chains = n_pseudochains} and \code{threads_per_chain = 1},
 #' then restores original chain order on the GQ draws.
 #'
+#' When \code{n_pseudochains == n_chains} (identity plan), fitted params are
+#' passed through unchanged — no CSV write, draws rebuild, or remap.
 #' When chunk sizes are unequal, fitted-params CSV paths (true lengths) are
 #' passed to CmdStan rather than a padded draws array.
 #'
@@ -293,10 +295,46 @@ sccomp_generate_quantities_pseudochains <- function(model,
     n_pseudochains <- cores
   }
 
-  split <- sccomp_split_draws_to_pseudochains(
+  # Resolve n_chains for matrix inputs; CmdStan fits / draws_* carry their own.
+  if (is.matrix(fitted_params)) {
+    n_chains_eff <- n_chains
+  } else {
+    n_chains_eff <- .sccomp_infer_n_chains(fitted_params)
+  }
+
+  plan <- sccomp_plan_pseudochains(
     fitted_params,
     n_pseudochains = n_pseudochains,
-    n_chains = n_chains,
+    n_chains = n_chains_eff
+  )
+
+  # Identity: requested (or capped) pseudo-chains equal original chains.
+  # Pass fitted_params through — skip CSV write, draws rebuild, and remap.
+  if (.sccomp_is_identity_pseudochain_plan(plan)) {
+    gq <- sample_safe(
+      model,
+      generate_quantities_fx,
+      fitted_params = fitted_params,
+      data = data,
+      seed = seed,
+      output_dir = output_dir,
+      sig_figs = sig_figs,
+      parallel_chains = plan$n_original_chains,
+      threads_per_chain = 1L,
+      ...
+    )
+    if (isTRUE(map_back)) {
+      attr(gq, "gq_draws_original") <- .sccomp_as_draws_df(gq)
+      attr(gq, "pseudochain_plan") <- plan
+      attr(gq, "pseudochain_identity") <- TRUE
+    }
+    return(gq)
+  }
+
+  split <- sccomp_split_draws_to_pseudochains(
+    fitted_params,
+    plan = plan,
+    n_chains = n_chains_eff,
     output_dir = if (is.null(output_dir)) NULL else file.path(output_dir, "fitted_params")
   )
 
@@ -324,6 +362,7 @@ sccomp_generate_quantities_pseudochains <- function(model,
     gq_mapped <- sccomp_map_gq_to_original_chains(gq, split$plan, format = "draws_df")
     attr(gq, "gq_draws_original") <- gq_mapped
     attr(gq, "pseudochain_plan") <- split$plan
+    attr(gq, "pseudochain_identity") <- FALSE
   }
 
   gq
@@ -516,6 +555,16 @@ sccomp2_generate_quantities <- function(.data = NULL,
 # ---------------------------------------------------------------------------
 # Internal utilities
 # ---------------------------------------------------------------------------
+
+#' Identity plan: pseudo-chain count equals original chain count
+#'
+#' Used to skip CSV write / draws rebuild / remap when no extra split is needed.
+#'
+#' @keywords internal
+#' @noRd
+.sccomp_is_identity_pseudochain_plan <- function(plan) {
+  isTRUE(plan$n_pseudochains == plan$n_original_chains)
+}
 
 #' @keywords internal
 #' @noRd

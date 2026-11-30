@@ -88,3 +88,24 @@ test_that("matrix draws with n_chains build a consistent plan", {
   expect_equal(sum(plan$chunk_sizes), 20L)
   expect_true(max(plan$chunk_sizes) - min(plan$chunk_sizes) <= 1L)
 })
+
+test_that("identity short-circuit triggers only when n_pseudochains == n_chains", {
+  skip_if_not_installed("posterior")
+
+  arr <- array(
+    seq_len(40),
+    dim = c(10, 2, 2),
+    dimnames = list(iteration = NULL, chain = NULL, variable = c("a", "b"))
+  )
+  draws <- posterior::as_draws_array(arr)
+
+  identity_plan <- sccomp_plan_pseudochains(draws, n_pseudochains = 2L)
+  expect_true(.sccomp_is_identity_pseudochain_plan(identity_plan))
+  expect_equal(identity_plan$n_pseudochains, identity_plan$n_original_chains)
+  # Chain-major equal split → pseudo coords match original
+  expect_equal(identity_plan$mapping$pseudo_chain, identity_plan$mapping$.chain)
+  expect_equal(identity_plan$mapping$pseudo_iteration, identity_plan$mapping$.iteration)
+
+  split_plan <- sccomp_plan_pseudochains(draws, n_pseudochains = 4L)
+  expect_false(.sccomp_is_identity_pseudochain_plan(split_plan))
+})
