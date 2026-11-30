@@ -253,10 +253,12 @@ sccomp_map_gq_to_original_chains <- function(gq_draws,
 #' Splits \code{fitted_params} into \code{cores} pseudo-chains (by default),
 #' runs \code{model$generate_quantities()} with
 #' \code{parallel_chains = n_pseudochains} and \code{threads_per_chain = 1},
-#' then restores original chain order on the GQ draws.
+#' then returns GQ draws remapped to the original chain × iteration order.
+#' Pseudo-chain bookkeeping is not exposed on the return value.
 #'
 #' When \code{n_pseudochains == n_chains} (identity plan), fitted params are
-#' passed through unchanged — no CSV write, draws rebuild, or remap.
+#' passed through unchanged — no CSV write, draws rebuild, or remap — and the
+#' CmdStanGQ object is returned as from a normal GQ call.
 #' When chunk sizes are unequal, fitted-params CSV paths (true lengths) are
 #' passed to CmdStan rather than a padded draws array.
 #'
@@ -272,12 +274,10 @@ sccomp_map_gq_to_original_chains <- function(gq_draws,
 #'   matrix.
 #' @param seed,output_dir,sig_figs Passed to
 #'   \code{generate_quantities}.
-#' @param map_back If \code{TRUE} (default), attach
-#'   \code{gq_draws_original} (mapped draws_df) and \code{pseudochain_plan}
-#'   as attributes on the CmdStanGQ result.
 #' @param ... Additional arguments to \code{generate_quantities}.
-#' @return The CmdStanGQ object; with attributes when \code{map_back} is
-#'   \code{TRUE}.
+#' @return Identity path: CmdStanGQ. Split path: \code{draws_df} of GQ
+#'   quantities remapped to original chain order (no pseudo-chain
+#'   attributes).
 #' @keywords internal
 #' @noRd
 sccomp_generate_quantities_pseudochains <- function(model,
@@ -289,7 +289,6 @@ sccomp_generate_quantities_pseudochains <- function(model,
                                                     seed = NULL,
                                                     output_dir = NULL,
                                                     sig_figs = NULL,
-                                                    map_back = TRUE,
                                                     ...) {
   if (is.null(n_pseudochains)) {
     n_pseudochains <- cores
@@ -311,24 +310,20 @@ sccomp_generate_quantities_pseudochains <- function(model,
   # Identity: requested (or capped) pseudo-chains equal original chains.
   # Pass fitted_params through — skip CSV write, draws rebuild, and remap.
   if (.sccomp_is_identity_pseudochain_plan(plan)) {
-    gq <- sample_safe(
-      model,
-      generate_quantities_fx,
-      fitted_params = fitted_params,
-      data = data,
-      seed = seed,
-      output_dir = output_dir,
-      sig_figs = sig_figs,
-      parallel_chains = plan$n_original_chains,
-      threads_per_chain = 1L,
-      ...
+    return(
+      sample_safe(
+        model,
+        generate_quantities_fx,
+        fitted_params = fitted_params,
+        data = data,
+        seed = seed,
+        output_dir = output_dir,
+        sig_figs = sig_figs,
+        parallel_chains = plan$n_original_chains,
+        threads_per_chain = 1L,
+        ...
+      )
     )
-    if (isTRUE(map_back)) {
-      attr(gq, "gq_draws_original") <- .sccomp_as_draws_df(gq)
-      attr(gq, "pseudochain_plan") <- plan
-      attr(gq, "pseudochain_identity") <- TRUE
-    }
-    return(gq)
   }
 
   split <- sccomp_split_draws_to_pseudochains(
@@ -358,14 +353,8 @@ sccomp_generate_quantities_pseudochains <- function(model,
     ...
   )
 
-  if (isTRUE(map_back)) {
-    gq_mapped <- sccomp_map_gq_to_original_chains(gq, split$plan, format = "draws_df")
-    attr(gq, "gq_draws_original") <- gq_mapped
-    attr(gq, "pseudochain_plan") <- split$plan
-    attr(gq, "pseudochain_identity") <- FALSE
-  }
-
-  gq
+  # Remapped draws only — no CmdStanGQ / plan / identity attrs on the return.
+  sccomp_map_gq_to_original_chains(gq, split$plan, format = "draws_df")
 }
 
 # ---------------------------------------------------------------------------
@@ -390,10 +379,10 @@ sccomp_generate_quantities_pseudochains <- function(model,
 #'   [prepare_replicate_data()]).
 #' @param fitted_params Optional draws override; default
 #'   \code{attr(.data, "fit")}.
-#' @param cores,n_pseudochains,seed,output_dir,sig_figs,cache_stan_model,map_back,n_chains
+#' @param cores,n_pseudochains,seed,output_dir,sig_figs,cache_stan_model,n_chains
 #'   See [sccomp_generate_quantities_pseudochains()].
 #' @param ... Passed to [sccomp_generate_quantities_pseudochains()].
-#' @return CmdStanGQ result (see [sccomp_generate_quantities_pseudochains()]).
+#' @return See [sccomp_generate_quantities_pseudochains()].
 #' @keywords internal
 #' @noRd
 sccomp_bb_generate_quantities <- function(.data = NULL,
@@ -405,7 +394,6 @@ sccomp_bb_generate_quantities <- function(.data = NULL,
                                           output_dir = NULL,
                                           sig_figs = NULL,
                                           cache_stan_model = sccomp_stan_models_cache_dir,
-                                          map_back = TRUE,
                                           n_chains = NULL,
                                           ...) {
   check_and_install_cmdstanr()
@@ -450,7 +438,6 @@ sccomp_bb_generate_quantities <- function(.data = NULL,
     seed = seed,
     output_dir = output_dir,
     sig_figs = sig_figs,
-    map_back = map_back,
     ...
   )
 }
@@ -473,10 +460,10 @@ sccomp_bb_generate_quantities <- function(.data = NULL,
 #'   \code{attr(.data, "fit")}.
 #' @param enable_loo,enable_gof If not \code{NULL}, override the
 #'   corresponding flags in \code{data} before GQ.
-#' @param cores,n_pseudochains,seed,output_dir,sig_figs,cache_stan_model,map_back,n_chains
+#' @param cores,n_pseudochains,seed,output_dir,sig_figs,cache_stan_model,n_chains
 #'   See [sccomp_generate_quantities_pseudochains()].
 #' @param ... Passed to [sccomp_generate_quantities_pseudochains()].
-#' @return CmdStanGQ result (see [sccomp_generate_quantities_pseudochains()]).
+#' @return See [sccomp_generate_quantities_pseudochains()].
 #' @keywords internal
 #' @noRd
 sccomp2_generate_quantities <- function(.data = NULL,
@@ -490,7 +477,6 @@ sccomp2_generate_quantities <- function(.data = NULL,
                                         output_dir = NULL,
                                         sig_figs = NULL,
                                         cache_stan_model = sccomp_stan_models_cache_dir,
-                                        map_back = TRUE,
                                         n_chains = NULL,
                                         ...) {
   check_and_install_cmdstanr()
@@ -547,7 +533,6 @@ sccomp2_generate_quantities <- function(.data = NULL,
     seed = seed,
     output_dir = output_dir,
     sig_figs = sig_figs,
-    map_back = map_back,
     ...
   )
 }
