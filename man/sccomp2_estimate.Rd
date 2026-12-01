@@ -15,8 +15,9 @@ sccomp2_estimate(
   cores = parallel::detectCores(),
   inference_method = "hmc",
   two_step = TRUE,
-  prior_sd_inflation_composition = 1,
-  prior_sd_inflation_covariance = 1,
+  prior_sd_inflation_scale = 2,
+  prior_sd_inflation_composition = 2,
+  prior_sd_inflation_covariance = 2,
   pad = 0.5,
   enable_loo = FALSE,
   enable_gof = FALSE,
@@ -62,16 +63,20 @@ proportions). Counts preferred.}
 \item{two_step}{Logical. If \code{TRUE} (default) and \code{abundance}
 is counts, run proportion warm-start then count fit.}
 
+\item{prior_sd_inflation_scale}{Positive scalar multiplied into
+warm-start variability / scale (A / \code{alpha_shift}) prior SDs
+(\code{prior_scale_norm_sd}). Default \code{2}.}
+
 \item{prior_sd_inflation_composition}{Positive scalar multiplied into
 warm-start composition (B / \code{beta}) prior SDs
-(\code{prior_mean_norm_sd}). Default \code{1} (no inflation). Values
-\code{> 1} loosen the count-step prior while keeping proportion
-posterior means as centres.}
+(\code{prior_mean_norm_sd}). Default \code{2}. Values \code{> 1}
+loosen the count-step prior while keeping proportion posterior
+means as centres.}
 
 \item{prior_sd_inflation_covariance}{Positive scalar multiplied into
 warm-start covariance (C) prior SDs
 (\code{prior_diagV_norm_sd} and \code{prior_ltriV_norm_sd}). Default
-\code{1}. Same role as composition inflation for the VCoV axis.}
+\code{2}. Same role as composition inflation for the VCoV axis.}
 
 \item{pad}{Numeric pad added to counts before normalising for the
 proportion warm-start (default \code{0.5}).}
@@ -129,9 +134,9 @@ For count data, the default \strong{two-step} strategy (from the LNM
 prototyping pipeline) first fits padded proportions, then uses the
 posterior summaries as priors for the count (Laplace-marginal) fit.
 Proportion posterior means are kept as prior centres; prior SDs for
-composition (B) and covariance (C) can be multiplied by inflation
-coefficients so the warm-start is less restrictive. Variability (A)
-scale priors are not inflated. RDS/qs2 persistence of fits is
+variability scale (A), composition (B), and covariance (C) are
+multiplied by inflation coefficients (default \code{2}) so the
+warm-start is less restrictive. RDS/qs2 persistence of fits is
 intentionally omitted.
 }
 \examples{
