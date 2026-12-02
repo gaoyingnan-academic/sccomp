@@ -666,10 +666,9 @@ sccomp2_data_spread_to_model_input <- function(data_spread,
   map_B <- sccomp2_unique_design_map(XB_full)
   map_C <- sccomp2_unique_design_map(XC_full)
 
-  # Count / proportion matrix: drop sample, factors, exposure, RE grouping cols
+  # Count / proportion matrix: drop factors, exposure, RE grouping cols; move sample to rownames
   y_mat <- data_spread |>
     dplyr::select(
-      -!!.sample,
       -tidyselect::any_of(factor_names),
       -tidyselect::any_of("exposure"),
       -tidyselect::any_of(.grouping_for_random_effect)
