@@ -162,6 +162,514 @@ sccomp2_extract_parameters <- function(x, include_raw = FALSE) {
   out
 }
 
+#' Apply arbitrary design matrices to extracted LNM parameters in CLR space
+#'
+#' Applies user-supplied design matrices (`XB`, `XA`, `XC`, and optionally
+#' `XBR`, `XBR2`) to the per-draw design-free LNM parameters returned by
+#' [sccomp2_extract_parameters()], maps the composition mean and covariance
+#' from ILR space into centered-log-ratio (CLR) space via an isometric basis
+#' (canonical Helmert by default), and moves the covariance matrix out of
+#' log-space via [expm::expm()].
+#'
+#' Design matrices need not match those used during model fitting (e.g., new
+#' prediction grids, linear interpolation/extrapolation of continuous
+#' predictors, or marginal predictions omitting random effects).
+#'
+#' For each posterior draw and each design row \eqn{n = 1, \dots, N}, the
+#' exact Stan equations from `inst/stan/glm_logistic_normal_multinomial.stan`
+#' and `inst/stan/LNM_under_ILR.stan` are evaluated:
+#' \itemize{
+#'   \item Composition mean (when any of `XB`, `XBR`, `XBR2` is supplied):
+#'     \deqn{\mu_{\mathrm{ILR}} = X_B \beta + X_{BR} \beta_{\mathrm{random}} +
+#'       X_{BR2} \beta_{\mathrm{random},2}}
+#'     \deqn{\mu_{\mathrm{CLR}} = \mu_{\mathrm{ILR}} H^{\top}}
+#'     where \eqn{H} is the \eqn{M \times (M - 1)} basis matrix (`basis`,
+#'     defaulting to the canonical Helmert basis `canonical_Helmert(M)`).
+#'   \item Variability scaling (when `XA` is supplied):
+#'     \deqn{s_n = \exp\bigl((X_A \alpha_{\mathrm{shift}})_n\bigr)}
+#'     which is the standard-deviation scale multiplier applied to the ILR
+#'     Cholesky factor in Stan (`exp(Xalpha_shift[n]) * XLv`).
+#'   \item Covariance matrix (when `XC` is supplied):
+#'     \deqn{\log V_n = \sum_{c=1}^{C} (X_C)_{n,c}\, \mathrm{tV}_c}
+#'     \deqn{\Sigma_{\mathrm{ILR},n} = s_n^2 \, \mathrm{expm}(\log V_n) =
+#'       \exp\bigl(2 (X_A \alpha_{\mathrm{shift}})_n\bigr)\,
+#'       \mathrm{expm}(\log V_n)}
+#'     \deqn{\Sigma_{\mathrm{CLR},n} = H \, \Sigma_{\mathrm{ILR},n} \, H^{\top}}
+#'     When `XC` is supplied without `XA`, \eqn{s_n = 1} (no variability
+#'     scaling) is used, returning the normalized (determinant-1 in ILR)
+#'     covariance structure in CLR space.
+#' }
+#'
+#' Identical rows of `XC` (and identical `(XA, XC)` pairs) are deduplicated
+#' internally so [expm::expm()] and the basis conjugation are evaluated only
+#' once per unique covariance design row per draw.
+#'
+#' @param params A non-empty list of per-draw LNM parameter lists as returned
+#'   by [sccomp2_extract_parameters()].
+#' @param XB Optional numeric design matrix (`N x B`) for fixed-effect
+#'   composition mean (`beta`).
+#' @param XA Optional numeric design matrix (`N x A`) for variability scaling
+#'   (`alpha_shift`).
+#' @param XC Optional numeric design matrix (`N x C`) for log-VCoV covariance
+#'   structure (`tV`).
+#' @param XBR Optional numeric design matrix (`N x ncol_XBR[1]`) for the first
+#'   composition random-effect grouping (`beta_random`). Omit (`NULL`) for
+#'   marginal / population-level predictions.
+#' @param XBR2 Optional numeric design matrix (`N x ncol_XBR[2]`) for the
+#'   second composition random-effect grouping (`beta_random_2`).
+#' @param basis Optional numeric matrix of dimension `M x (M - 1)` mapping
+#'   ILR coordinates to CLR coordinates (same orientation as `external_basis`
+#'   in Stan and [sccomp2_estimate()]). Defaults to `NULL`, which uses the
+#'   canonical Helmert basis (`canonical_Helmert(M)`).
+#' @param cell_groups Optional character vector of length `M` naming the cell
+#'   groups in CLR space. Applied to `colnames(mu_clr)` and `dimnames` of each
+#'   matrix in `Sigma_clr`. If `NULL` and `basis` has rownames, those rownames
+#'   are used.
+#'
+#' @return A list of length `length(params)` preserving draw order and the
+#'   `"draw_metadata"` attribute from `params`. Each draw element is a named
+#'   list containing the subsets requested by the supplied design matrices:
+#'   \itemize{
+#'     \item `mu_clr`: numeric matrix `N x M` of CLR composition means (rows
+#'       sum to 0 for any zero-column-sum basis such as canonical Helmert).
+#'       Present when any of `XB`, `XBR`, `XBR2` is supplied.
+#'     \item `variability_scale`: numeric vector of length `N` giving
+#'       `exp(XA %*% alpha_shift)` (the SD-scale variability multiplier;
+#'       `variability_scale^2` scales `Sigma_clr`). Present when `XA` is
+#'       supplied.
+#'     \item `Sigma_clr`: list of length `N` of symmetric positive
+#'       semi-definite `M x M` CLR covariance matrices (row and column sums
+#'       equal to 0 for any zero-column-sum basis). Present when `XC` is
+#'       supplied.
+#'   }
+#'
+#' @export
+#'
+#' @examples
+#' draws <- data.frame(
+#'   `alpha_shift[1]` = c(0.1, -0.2),
+#'   `alpha_shift[2]` = c(0.05, 0.15),
+#'   `beta[1,1]` = c(0.5, 0.6),
+#'   `beta[2,1]` = c(-0.2, -0.1),
+#'   `beta[1,2]` = c(-0.3, -0.4),
+#'   `beta[2,2]` = c(0.4, 0.2),
+#'   `diag_tV[1,1]` = c(0.2, -0.1),
+#'   `diag_tV[1,2]` = c(-0.2, 0.1),
+#'   `offdiag_tV[1,1]` = c(0.15, 0.05),
+#'   check.names = FALSE
+#' )
+#' params <- sccomp2_extract_parameters(draws)
+#'
+#' # Evaluate along a continuous predictor grid (interpolation / extrapolation)
+#' x_grid <- c(0, 0.5, 1, 2)
+#' X_grid <- cbind(1, x_grid)
+#' XC_grid <- matrix(1, nrow = length(x_grid), ncol = 1)
+#'
+#' res <- sccomp2_apply_design(
+#'   params,
+#'   XB = X_grid,
+#'   XA = X_grid,
+#'   XC = XC_grid,
+#'   cell_groups = c("T_cell", "B_cell", "NK")
+#' )
+#' res[[1]]$mu_clr
+#' res[[1]]$Sigma_clr[[1]]
+sccomp2_apply_design <- function(params,
+                                 XB = NULL,
+                                 XA = NULL,
+                                 XC = NULL,
+                                 XBR = NULL,
+                                 XBR2 = NULL,
+                                 basis = NULL,
+                                 cell_groups = NULL) {
+  if (!is.list(params) || is.data.frame(params) || length(params) == 0L) {
+    stop(
+      "sccomp2 says: `params` must be a non-empty list of per-draw parameter lists ",
+      "as returned by `sccomp2_extract_parameters()`."
+    )
+  }
+
+  designs <- list(XB = XB, XA = XA, XC = XC, XBR = XBR, XBR2 = XBR2)
+  non_null_names <- names(designs)[!vapply(designs, is.null, logical(1L))]
+  if (length(non_null_names) == 0L) {
+    stop(
+      "sccomp2 says: at least one design matrix (`XB`, `XA`, `XC`, `XBR`, or `XBR2`) ",
+      "must be provided."
+    )
+  }
+
+  # Validate each supplied design matrix and check common row count N.
+  N <- NULL
+  design_rownames <- NULL
+  for (nm in non_null_names) {
+    X <- designs[[nm]]
+    if (!is.matrix(X) || !is.numeric(X)) {
+      stop(sprintf("sccomp2 says: `%s` must be a numeric matrix.", nm))
+    }
+    if (nrow(X) < 1L || ncol(X) < 1L) {
+      stop(sprintf(
+        "sccomp2 says: `%s` must have at least 1 row and 1 column; got %d x %d.",
+        nm, nrow(X), ncol(X)
+      ))
+    }
+    if (any(!is.finite(X))) {
+      stop(sprintf("sccomp2 says: `%s` must contain only finite numeric values.", nm))
+    }
+    if (is.null(N)) {
+      N <- nrow(X)
+    } else if (nrow(X) != N) {
+      stop(sprintf(
+        "sccomp2 says: all supplied design matrices must have the same number of rows (`%s` has %d rows, expected %d).",
+        nm, nrow(X), N
+      ))
+    }
+    if (is.null(design_rownames) && !is.null(rownames(X))) {
+      design_rownames <- rownames(X)
+    }
+    # Normalize storage mode to double for matrix ops.
+    if (storage.mode(X) != "double") {
+      storage.mode(X) <- "double"
+      designs[[nm]] <- X
+    }
+  }
+
+  XB <- designs$XB
+  XA <- designs$XA
+  XC <- designs$XC
+  XBR <- designs$XBR
+  XBR2 <- designs$XBR2
+
+  need_mu <- !is.null(XB) || !is.null(XBR) || !is.null(XBR2)
+  need_scale <- !is.null(XA)
+  need_sigma <- !is.null(XC)
+  need_ilr <- need_mu || need_sigma
+
+  # Validate every draw's structure & dimensions against supplied design matrices.
+  n_draws <- length(params)
+  D <- NULL
+
+  for (d in seq_len(n_draws)) {
+    p <- params[[d]]
+    if (!is.list(p) || is.data.frame(p)) {
+      stop(sprintf("sccomp2 says: `params[[%d]]` must be a named list of parameters.", d))
+    }
+
+    if (!is.null(XB)) {
+      if (is.null(p$beta)) {
+        stop(sprintf("sccomp2 says: `XB` was supplied but `beta` is missing in `params[[%d]]`.", d))
+      }
+      if (!is.matrix(p$beta) || !is.numeric(p$beta)) {
+        stop(sprintf("sccomp2 says: `params[[%d]]$beta` must be a numeric matrix.", d))
+      }
+      if (ncol(XB) != nrow(p$beta)) {
+        stop(sprintf(
+          "sccomp2 says: `XB` has %d columns, expected %d to match `nrow(beta)` in `params[[%d]]`.",
+          ncol(XB), nrow(p$beta), d
+        ))
+      }
+      D <- .sccomp2_check_ilr_dim(D, ncol(p$beta), "beta", d)
+    }
+
+    if (!is.null(XBR)) {
+      if (is.null(p$beta_random)) {
+        stop(sprintf(
+          "sccomp2 says: `XBR` was supplied but `beta_random` is missing in `params[[%d]]`.",
+          d
+        ))
+      }
+      if (!is.matrix(p$beta_random) || !is.numeric(p$beta_random)) {
+        stop(sprintf("sccomp2 says: `params[[%d]]$beta_random` must be a numeric matrix.", d))
+      }
+      if (ncol(XBR) != nrow(p$beta_random)) {
+        stop(sprintf(
+          "sccomp2 says: `XBR` has %d columns, expected %d to match `nrow(beta_random)` in `params[[%d]]`.",
+          ncol(XBR), nrow(p$beta_random), d
+        ))
+      }
+      D <- .sccomp2_check_ilr_dim(D, ncol(p$beta_random), "beta_random", d)
+    }
+
+    if (!is.null(XBR2)) {
+      if (is.null(p$beta_random_2)) {
+        stop(sprintf(
+          "sccomp2 says: `XBR2` was supplied but `beta_random_2` is missing in `params[[%d]]`.",
+          d
+        ))
+      }
+      if (!is.matrix(p$beta_random_2) || !is.numeric(p$beta_random_2)) {
+        stop(sprintf("sccomp2 says: `params[[%d]]$beta_random_2` must be a numeric matrix.", d))
+      }
+      if (ncol(XBR2) != nrow(p$beta_random_2)) {
+        stop(sprintf(
+          "sccomp2 says: `XBR2` has %d columns, expected %d to match `nrow(beta_random_2)` in `params[[%d]]`.",
+          ncol(XBR2), nrow(p$beta_random_2), d
+        ))
+      }
+      D <- .sccomp2_check_ilr_dim(D, ncol(p$beta_random_2), "beta_random_2", d)
+    }
+
+    if (!is.null(XA)) {
+      if (is.null(p$alpha_shift)) {
+        stop(sprintf(
+          "sccomp2 says: `XA` was supplied but `alpha_shift` is missing in `params[[%d]]`.",
+          d
+        ))
+      }
+      if (!is.numeric(p$alpha_shift) || is.matrix(p$alpha_shift)) {
+        stop(sprintf("sccomp2 says: `params[[%d]]$alpha_shift` must be a numeric vector.", d))
+      }
+      if (ncol(XA) != length(p$alpha_shift)) {
+        stop(sprintf(
+          "sccomp2 says: `XA` has %d columns, expected %d to match `length(alpha_shift)` in `params[[%d]]`.",
+          ncol(XA), length(p$alpha_shift), d
+        ))
+      }
+    }
+
+    if (!is.null(XC)) {
+      if (is.null(p$tV)) {
+        stop(sprintf("sccomp2 says: `XC` was supplied but `tV` is missing in `params[[%d]]`.", d))
+      }
+      if (!is.list(p$tV) || length(p$tV) == 0L) {
+        stop(sprintf("sccomp2 says: `params[[%d]]$tV` must be a non-empty list of square matrices.", d))
+      }
+      if (ncol(XC) != length(p$tV)) {
+        stop(sprintf(
+          "sccomp2 says: `XC` has %d columns, expected %d to match `length(tV)` in `params[[%d]]`.",
+          ncol(XC), length(p$tV), d
+        ))
+      }
+      for (c_idx in seq_along(p$tV)) {
+        tv_c <- p$tV[[c_idx]]
+        if (!is.matrix(tv_c) || !is.numeric(tv_c) || nrow(tv_c) != ncol(tv_c) || nrow(tv_c) < 1L) {
+          stop(sprintf(
+            "sccomp2 says: `params[[%d]]$tV[[%d]]` must be a non-empty square numeric matrix.",
+            d, c_idx
+          ))
+        }
+        D <- .sccomp2_check_ilr_dim(D, nrow(tv_c), sprintf("tV[[%d]]", c_idx), d)
+      }
+    }
+  }
+
+  # Resolve ILR -> CLR basis H (M x D) and optional cell group names.
+  H <- NULL
+  Ht <- NULL
+  sigma_dimnames <- NULL
+
+  if (need_ilr) {
+    M <- D + 1L
+    if (is.null(basis)) {
+      H <- .sccomp2_default_helmert_basis(M)
+    } else {
+      if (!is.matrix(basis) || !is.numeric(basis) || any(!is.finite(basis))) {
+        stop("sccomp2 says: `basis` must be a finite numeric matrix of dimension M x (M - 1).")
+      }
+      if (nrow(basis) != M || ncol(basis) != D) {
+        stop(sprintf(
+          "sccomp2 says: `basis` must have dimension %d x %d (M x (M - 1)); got %d x %d.",
+          M, D, nrow(basis), ncol(basis)
+        ))
+      }
+      H <- matrix(as.numeric(basis), nrow = M, ncol = D)
+      if (is.null(cell_groups) && !is.null(rownames(basis))) {
+        cell_groups <- rownames(basis)
+      }
+    }
+    Ht <- t(H)
+
+    if (!is.null(cell_groups)) {
+      if (!is.character(cell_groups) || length(cell_groups) != M || anyNA(cell_groups)) {
+        stop(sprintf(
+          "sccomp2 says: `cell_groups` must be a character vector of length %d without NAs.",
+          M
+        ))
+      }
+      sigma_dimnames <- list(cell_groups, cell_groups)
+    }
+  } else if (!is.null(cell_groups)) {
+    if (!is.character(cell_groups) || anyNA(cell_groups)) {
+      stop("sccomp2 says: `cell_groups` must be a character vector without NAs.")
+    }
+  }
+
+  # Precompute unique row maps for XC and (XA, XC) once across all draws.
+  xc_dedup <- NULL
+  xac_dedup <- NULL
+  if (need_sigma) {
+    xc_dedup <- .sccomp2_unique_row_index(XC)
+    if (need_scale) {
+      xac_dedup <- .sccomp2_unique_row_index(cbind(XA, XC))
+    }
+  }
+
+  out <- vector("list", n_draws)
+
+  for (d in seq_len(n_draws)) {
+    p <- params[[d]]
+    entry <- list()
+
+    # 1. Composition mean: ILR -> CLR
+    if (need_mu) {
+      mu_ilr <- matrix(0, nrow = N, ncol = D)
+      if (!is.null(XB)) {
+        mu_ilr <- mu_ilr + XB %*% p$beta
+      }
+      if (!is.null(XBR)) {
+        mu_ilr <- mu_ilr + XBR %*% p$beta_random
+      }
+      if (!is.null(XBR2)) {
+        mu_ilr <- mu_ilr + XBR2 %*% p$beta_random_2
+      }
+      mu_clr <- mu_ilr %*% Ht
+      if (!is.null(design_rownames) || !is.null(cell_groups)) {
+        dimnames(mu_clr) <- list(design_rownames, cell_groups)
+      } else {
+        dimnames(mu_clr) <- NULL
+      }
+      entry$mu_clr <- mu_clr
+    }
+
+    # 2. Variability scaling: exp(XA %*% alpha_shift)
+    a_vec <- NULL
+    if (need_scale) {
+      a_vec <- as.numeric(XA %*% p$alpha_shift)
+      v_scale <- exp(a_vec)
+      if (!is.null(design_rownames)) {
+        names(v_scale) <- design_rownames
+      }
+      entry$variability_scale <- v_scale
+    }
+
+    # 3. Covariance matrix: exp(2 * XA %*% alpha_shift) * H %*% expm(XC * tV) %*% H^T
+    if (need_sigma) {
+      # Vectorized linear combination across C log-VCoV matrices for unique XC rows
+      tV_mat <- do.call(rbind, lapply(p$tV, as.numeric))
+      XtV_unique <- xc_dedup$unique_rows %*% tV_mat
+      n_u_c <- nrow(XtV_unique)
+
+      V_clr_unique <- vector("list", n_u_c)
+      for (u in seq_len(n_u_c)) {
+        log_V <- matrix(XtV_unique[u, ], nrow = D, ncol = D)
+        log_V <- 0.5 * (log_V + t(log_V))
+        V_ilr <- expm::expm(log_V)
+        V_ilr <- 0.5 * (V_ilr + t(V_ilr))
+        V_clr <- H %*% V_ilr %*% Ht
+        V_clr <- 0.5 * (V_clr + t(V_clr))
+        if (!is.null(sigma_dimnames)) {
+          dimnames(V_clr) <- sigma_dimnames
+        }
+        V_clr_unique[[u]] <- V_clr
+      }
+
+      if (need_scale) {
+        n_u_ac <- length(xac_dedup$first_idx)
+        Sigma_unique <- vector("list", n_u_ac)
+        for (k in seq_len(n_u_ac)) {
+          rep_row <- xac_dedup$first_idx[[k]]
+          u_c <- xc_dedup$row_map[[rep_row]]
+          Sigma_unique[[k]] <- exp(2 * a_vec[[rep_row]]) * V_clr_unique[[u_c]]
+        }
+        Sigma_clr <- Sigma_unique[xac_dedup$row_map]
+      } else {
+        Sigma_clr <- V_clr_unique[xc_dedup$row_map]
+      }
+
+      if (!is.null(design_rownames)) {
+        names(Sigma_clr) <- design_rownames
+      }
+      entry$Sigma_clr <- Sigma_clr
+    }
+
+    out[[d]] <- entry
+  }
+
+  attr(out, "draw_metadata") <- attr(params, "draw_metadata")
+  out
+}
+
+#' Canonical Helmert basis (M x (M - 1)) matching Stan `canonical_Helmert(M)`
+#'
+#' Identical to `sccomp2_helmert_basis(M)` in `R/sccomp2_estimate.R` and
+#' `canonical_Helmert(M)` in `inst/stan/LNM_under_ILR.stan`, kept self-contained
+#' here so `R/sccomp2_extract_parameters.R` can be used standalone.
+#'
+#' @keywords internal
+#' @noRd
+.sccomp2_default_helmert_basis <- function(M) {
+  M <- as.integer(M)
+  if (length(M) != 1L || is.na(M) || M < 2L) {
+    stop("sccomp2 says: `M` must be an integer >= 2 for the Helmert basis.")
+  }
+  H <- matrix(0, nrow = M, ncol = M - 1L)
+  for (i in seq_len(M - 1L)) {
+    denom <- sqrt(i * (i + 1))
+    H[seq_len(i), i] <- 1 / denom
+    H[i + 1L, i] <- -i / denom
+  }
+  H
+}
+
+#' Check consistent ILR dimension `D = M - 1` across parameters and draws
+#'
+#' @keywords internal
+#' @noRd
+.sccomp2_check_ilr_dim <- function(current_D, candidate_D, param_name, draw_idx) {
+  candidate_D <- as.integer(candidate_D)
+  if (length(candidate_D) != 1L || is.na(candidate_D) || candidate_D < 1L) {
+    stop(sprintf(
+      "sccomp2 says: invalid ILR dimension in `params[[%d]]$%s`.",
+      draw_idx, param_name
+    ))
+  }
+  if (is.null(current_D)) {
+    return(candidate_D)
+  }
+  if (current_D != candidate_D) {
+    stop(sprintf(
+      "sccomp2 says: inconsistent ILR dimension `M - 1` in `params[[%d]]$%s` (got %d, expected %d).",
+      draw_idx, param_name, candidate_D, current_D
+    ))
+  }
+  current_D
+}
+
+#' Exact IEEE-754 row deduplication for numeric design matrices
+#'
+#' Uses exact hexadecimal floating-point formatting (`%a`) after normalizing
+#' `-0.0` to `+0.0` so floating-point rows are deduplicated without rounding
+#' precision loss.
+#'
+#' @keywords internal
+#' @noRd
+.sccomp2_unique_row_index <- function(mat) {
+  n <- nrow(mat)
+  if (n == 1L) {
+    return(list(
+      unique_rows = mat,
+      first_idx = 1L,
+      row_map = 1L
+    ))
+  }
+  # Adding 0 normalizes IEEE-754 -0.0 to +0.0 without altering other finite values.
+  mat_norm <- mat + 0
+  cols_hex <- lapply(seq_len(ncol(mat_norm)), function(j) {
+    sprintf("%a", mat_norm[, j])
+  })
+  keys <- if (length(cols_hex) == 1L) {
+    cols_hex[[1L]]
+  } else {
+    do.call(paste, c(cols_hex, list(sep = "|")))
+  }
+  first_idx <- which(!duplicated(keys))
+  row_map <- match(keys, keys[first_idx])
+  list(
+    unique_rows = mat[first_idx, , drop = FALSE],
+    first_idx = first_idx,
+    row_map = row_map
+  )
+}
+
 # ---------------------------------------------------------------------------
 # LNM parameter specification & log-VCoV reconstruction helpers
 # ---------------------------------------------------------------------------

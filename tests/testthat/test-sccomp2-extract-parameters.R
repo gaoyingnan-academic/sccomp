@@ -819,3 +819,468 @@ test_that("sccomp2_extract_parameters validates errors and edge cases cleanly", 
   expect_length(empty_res, 0L)
   expect_identical(nrow(attr(empty_res, "draw_metadata")), 0L)
 })
+
+# ---------------------------------------------------------------------------
+# 7. sccomp2_apply_design(): Helmert basis & exact Stan ILR -> CLR + expm math
+# ---------------------------------------------------------------------------
+
+test_that(".sccomp2_default_helmert_basis matches sccomp2_helmert_basis and Stan canonical_Helmert", {
+  for (M in 2L:8L) {
+    H_default <- .sccomp2_default_helmert_basis(M)
+    H_est <- sccomp2_helmert_basis(M)
+    expect_equal(dim(H_default), c(M, M - 1L))
+    expect_equal(H_default, unname(as.matrix(H_est)), tolerance = 1e-15)
+    # Orthonormal columns summing to zero
+    expect_equal(crossprod(H_default), diag(M - 1L), tolerance = 1e-14)
+    expect_equal(colSums(H_default), rep(0, M - 1L), tolerance = 1e-14)
+    # H %*% t(H) is the centering projection I_M - (1/M) 1 1^T
+    P_center <- diag(M) - matrix(1 / M, nrow = M, ncol = M)
+    expect_equal(tcrossprod(H_default), P_center, tolerance = 1e-14)
+  }
+})
+
+test_that("sccomp2_apply_design matches Stan ILR, scaling, matrix_exp, and CLR equations exactly", {
+  M <- 5L
+  D <- M - 1L
+  A <- 2L
+  B <- 3L
+  C <- 2L
+  N <- 6L
+
+  set.seed(2026)
+  XA <- cbind(1, rnorm(N))
+  XB <- cbind(1, rnorm(N), rnorm(N))
+  XC <- cbind(1, seq(-1, 1, length.out = N))
+  rownames(XB) <- paste0("cond_", seq_len(N))
+  cell_names <- paste0("cell_", seq_len(M))
+
+  syn <- make_synthetic_lnm_draws(
+    n_iter = 3L, n_chains = 2L,
+    A = A, B = B, C = C, M = M,
+    seed = 701L
+  )
+  params <- sccomp2_extract_parameters(syn$draws_df)
+
+  applied <- sccomp2_apply_design(
+    params,
+    XB = XB,
+    XA = XA,
+    XC = XC,
+    cell_groups = cell_names
+  )
+
+  expect_length(applied, length(params))
+  expect_equal(attr(applied, "draw_metadata"), attr(params, "draw_metadata"))
+
+  H <- sccomp2_helmert_basis(M)
+
+  for (d in seq_along(params)) {
+    p <- params[[d]]
+    res <- applied[[d]]
+
+    expect_identical(names(res), c("mu_clr", "variability_scale", "Sigma_clr"))
+    expect_equal(dim(res$mu_clr), c(N, M))
+    expect_identical(rownames(res$mu_clr), rownames(XB))
+    expect_identical(colnames(res$mu_clr), cell_names)
+    expect_identical(names(res$variability_scale), rownames(XB))
+    expect_identical(names(res$Sigma_clr), rownames(XB))
+
+    # Reference Stan composition mean: mu_clr = (XB * beta) * H^T
+    mu_ilr_ref <- XB %*% p$beta
+    mu_clr_ref <- mu_ilr_ref %*% t(H)
+    expect_equal(unname(res$mu_clr), unname(mu_clr_ref), tolerance = 1e-12)
+    # CLR mean invariant: every row sums to 0
+    expect_equal(unname(rowSums(res$mu_clr)), rep(0, N), tolerance = 1e-12)
+
+    # Reference Stan variability scaling: exp(XA * alpha_shift)
+    a_ref <- as.numeric(XA %*% p$alpha_shift)
+    expect_equal(unname(res$variability_scale), exp(a_ref), tolerance = 1e-12)
+
+    for (n in seq_len(N)) {
+      # Reference Stan log-VCoV linear combination: sum_c XC[n, c] * tV[[c]]
+      log_V_ref <- matrix(0, nrow = D, ncol = D)
+      for (c_idx in seq_len(C)) {
+        log_V_ref <- log_V_ref + XC[n, c_idx] * p$tV[[c_idx]]
+      }
+      log_V_ref <- 0.5 * (log_V_ref + t(log_V_ref))
+
+      # Exact Stan unvectorized_matrix_exp_spd + LNM_under_ILR cov_function:
+      # XLv = cholesky_decompose(Q * diag(exp(lambda)) * Q')
+      # Sigma_ilr = (exp(Xalpha_shift[n]) * XLv) * (exp(Xalpha_shift[n]) * XLv)'
+      eig <- eigen(log_V_ref, symmetric = TRUE)
+      V_ilr_ref <- eig$vectors %*% diag(exp(eig$values), nrow = D) %*% t(eig$vectors)
+      V_ilr_ref <- 0.5 * (V_ilr_ref + t(V_ilr_ref))
+      L_V_ref <- t(chol(V_ilr_ref))
+      L_scaled_ref <- exp(a_ref[[n]]) * L_V_ref
+      Sigma_ilr_ref <- L_scaled_ref %*% t(L_scaled_ref)
+
+      # Equivalent check: expm(log_V + 2 * a * I_D) == exp(2 * a) * expm(log_V)
+      Sigma_ilr_shifted <- expm::expm(log_V_ref + 2 * a_ref[[n]] * diag(D))
+      expect_equal(Sigma_ilr_ref, Sigma_ilr_shifted, tolerance = 1e-12)
+
+      Sigma_clr_ref <- H %*% Sigma_ilr_ref %*% t(H)
+      S <- res$Sigma_clr[[n]]
+
+      expect_identical(dimnames(S), list(cell_names, cell_names))
+      expect_equal(unname(S), unname(Sigma_clr_ref), tolerance = 1e-12)
+
+      # CLR covariance invariants: exact symmetry, PSD with 1 zero eigenvalue, zero row/col sums
+      expect_equal(max(abs(S - t(S))), 0)
+      expect_equal(unname(rowSums(S)), rep(0, M), tolerance = 1e-12)
+      expect_equal(unname(colSums(S)), rep(0, M), tolerance = 1e-12)
+
+      ev <- sort(eigen(S, symmetric = TRUE, only.values = TRUE)$values)
+      expect_equal(ev[1L], 0, tolerance = 1e-11)
+      expect_true(all(ev[-1L] > 0))
+      # Because tr(log_V) == 0, det(expm(log_V)) == 1, and H is orthonormal,
+      # the product of the M-1 non-zero eigenvalues of Sigma_clr equals exp(2 * (M - 1) * a_n).
+      expect_equal(prod(ev[-1L]), exp(2 * D * a_ref[[n]]), tolerance = 1e-10)
+    }
+  }
+})
+
+test_that("sccomp2_apply_design supports arbitrary continuous-predictor interpolation and extrapolation", {
+  M <- 4L
+  # Model fitted on discrete x in {0, 1}, then evaluated on arbitrary continuous grid
+  syn <- make_synthetic_lnm_draws(
+    n_iter = 2L, n_chains = 2L,
+    A = 2L, B = 2L, C = 2L, M = M,
+    XA = cbind(1, c(0, 1)),
+    XB = cbind(1, c(0, 1)),
+    XC = cbind(1, c(0, 1)),
+    seed = 702L
+  )
+  params <- sccomp2_extract_parameters(syn$draws_df)
+
+  # Continuous grid: extrapolation below (x = -0.5), interpolation (0.25, 0.5, 0.75),
+  # and extrapolation above (1.5, 3.0)
+  x_grid <- c(-0.5, 0, 0.25, 0.5, 0.75, 1, 1.5, 3.0)
+  X_grid <- cbind(1, x_grid)
+  rownames(X_grid) <- paste0("x=", x_grid)
+
+  res <- sccomp2_apply_design(params, XB = X_grid, XA = X_grid, XC = X_grid)
+  H <- sccomp2_helmert_basis(M)
+
+  for (d in seq_along(params)) {
+    p <- params[[d]]
+    mu <- res[[d]]$mu_clr
+    sc <- res[[d]]$variability_scale
+    Sig <- res[[d]]$Sigma_clr
+
+    # Exact linear interpolation & extrapolation in CLR mean
+    expect_equal(mu["x=0.5", ], 0.5 * (mu["x=0", ] + mu["x=1", ]), tolerance = 1e-12)
+    expect_equal(mu["x=0.25", ], 0.75 * mu["x=0", ] + 0.25 * mu["x=1", ], tolerance = 1e-12)
+    expect_equal(mu["x=-0.5", ], 1.5 * mu["x=0", ] - 0.5 * mu["x=1", ], tolerance = 1e-12)
+    expect_equal(mu["x=3", ], -2 * mu["x=0", ] + 3 * mu["x=1", ], tolerance = 1e-12)
+    expect_equal(unname(rowSums(mu)), rep(0, length(x_grid)), tolerance = 1e-12)
+
+    # Exact log-linear scaling of variability_scale across continuous x
+    expect_equal(
+      unname(log(sc["x=0.5"])),
+      unname(0.5 * (log(sc["x=0"]) + log(sc["x=1"]))),
+      tolerance = 1e-12
+    )
+    expect_equal(
+      unname(log(sc["x=3"])),
+      unname(-2 * log(sc["x=0"]) + 3 * log(sc["x=1"])),
+      tolerance = 1e-12
+    )
+
+    # Exact matrix-exponential covariance at interpolated/extrapolated points
+    for (idx in seq_along(x_grid)) {
+      xv <- x_grid[[idx]]
+      expected_S <- exp(2 * (p$alpha_shift[1L] + xv * p$alpha_shift[2L])) *
+        (H %*% expm::expm(p$tV[[1L]] + xv * p$tV[[2L]]) %*% t(H))
+      expect_equal(Sig[[idx]], expected_S, tolerance = 1e-12)
+      expect_equal(rowSums(Sig[[idx]]), rep(0, M), tolerance = 1e-12)
+      expect_equal(colSums(Sig[[idx]]), rep(0, M), tolerance = 1e-12)
+    }
+  }
+})
+
+test_that("sccomp2_apply_design handles 0, 1, and 2 composition random effects and marginal predictions", {
+  M <- 4L
+  H <- sccomp2_helmert_basis(M)
+
+  # 1 RE grouping
+  gfi1 <- matrix(1L:4L, nrow = 2L, ncol = 2L)
+  syn1 <- make_synthetic_lnm_draws(
+    n_iter = 2L, n_chains = 1L,
+    A = 1L, B = 2L, C = 1L, M = M,
+    ncol_XBR = c(4L, 0L), n_factors = c(2L, 0L),
+    group_factor_indexes_XBR = gfi1,
+    seed = 703L
+  )
+  p1 <- sccomp2_extract_parameters(syn1$draws_df)
+
+  XB_new <- cbind(1, c(0, 1, 2))
+  XBR_new <- rbind(
+    c(1, 0, 0, 0),
+    c(1, 1, 0, 0),
+    c(0, 0, 1, 2)
+  )
+  res1_cond <- sccomp2_apply_design(p1, XB = XB_new, XBR = XBR_new)
+  res1_marg <- sccomp2_apply_design(p1, XB = XB_new)
+  res1_re_only <- sccomp2_apply_design(p1, XBR = XBR_new)
+
+  for (d in seq_along(p1)) {
+    expected_fixed <- (XB_new %*% p1[[d]]$beta) %*% t(H)
+    expected_re <- (XBR_new %*% p1[[d]]$beta_random) %*% t(H)
+    expect_equal(res1_marg[[d]]$mu_clr, expected_fixed, tolerance = 1e-12)
+    expect_equal(res1_re_only[[d]]$mu_clr, expected_re, tolerance = 1e-12)
+    expect_equal(res1_cond[[d]]$mu_clr, expected_fixed + expected_re, tolerance = 1e-12)
+    expect_equal(rowSums(res1_cond[[d]]$mu_clr), rep(0, 3L), tolerance = 1e-12)
+  }
+
+  # 2 RE groupings
+  gfi2 <- matrix(1L:3L, nrow = 1L, ncol = 3L)
+  syn2 <- make_synthetic_lnm_draws(
+    n_iter = 2L, n_chains = 1L,
+    A = 1L, B = 2L, C = 1L, M = M,
+    ncol_XBR = c(4L, 3L), n_factors = c(2L, 1L),
+    group_factor_indexes_XBR = gfi1,
+    group_factor_indexes_XBR2 = gfi2,
+    seed = 704L
+  )
+  p2 <- sccomp2_extract_parameters(syn2$draws_df)
+  XBR2_new <- rbind(
+    c(1, 0, 0),
+    c(0, 1, 0),
+    c(0.5, 0, 0.5)
+  )
+  res2 <- sccomp2_apply_design(p2, XB = XB_new, XBR = XBR_new, XBR2 = XBR2_new)
+
+  for (d in seq_along(p2)) {
+    expected_ilr <- XB_new %*% p2[[d]]$beta +
+      XBR_new %*% p2[[d]]$beta_random +
+      XBR2_new %*% p2[[d]]$beta_random_2
+    expect_equal(res2[[d]]$mu_clr, expected_ilr %*% t(H), tolerance = 1e-12)
+    expect_equal(rowSums(res2[[d]]$mu_clr), rep(0, 3L), tolerance = 1e-12)
+  }
+})
+
+test_that("sccomp2_apply_design handles partial design subsets, N = 1, and M = 2 edge cases", {
+  M <- 4L
+  syn <- make_synthetic_lnm_draws(
+    n_iter = 2L, n_chains = 1L,
+    A = 2L, B = 2L, C = 2L, M = M,
+    seed = 705L
+  )
+  params <- sccomp2_extract_parameters(syn$draws_df)
+
+  XB <- cbind(1, c(0, 1))
+  XA <- cbind(1, c(-0.5, 0.5))
+  XC <- cbind(1, c(0.2, -0.3))
+
+  # XB only
+  r_b <- sccomp2_apply_design(params, XB = XB)
+  expect_identical(names(r_b[[1L]]), "mu_clr")
+  expect_equal(dim(r_b[[1L]]$mu_clr), c(2L, M))
+
+  # XA only
+  r_a <- sccomp2_apply_design(params, XA = XA)
+  expect_identical(names(r_a[[1L]]), "variability_scale")
+  expect_equal(r_a[[1L]]$variability_scale, exp(as.numeric(XA %*% params[[1L]]$alpha_shift)), tolerance = 1e-12)
+
+  # XC only (unscaled normalized determinant-1 covariance in ILR)
+  r_c <- sccomp2_apply_design(params, XC = XC)
+  expect_identical(names(r_c[[1L]]), "Sigma_clr")
+  expect_length(r_c[[1L]]$Sigma_clr, 2L)
+  ev_unscaled <- sort(eigen(r_c[[1L]]$Sigma_clr[[1L]], symmetric = TRUE, only.values = TRUE)$values)
+  expect_equal(ev_unscaled[1L], 0, tolerance = 1e-11)
+  expect_equal(prod(ev_unscaled[-1L]), 1, tolerance = 1e-10)
+
+  # XA + XC only
+  r_ac <- sccomp2_apply_design(params, XA = XA, XC = XC)
+  expect_identical(names(r_ac[[1L]]), c("variability_scale", "Sigma_clr"))
+  for (n in 1L:2L) {
+    expect_equal(
+      r_ac[[1L]]$Sigma_clr[[n]],
+      (r_ac[[1L]]$variability_scale[[n]]^2) * r_c[[1L]]$Sigma_clr[[n]],
+      tolerance = 1e-12
+    )
+  }
+
+  # Single-row design (N = 1) keeps matrix / list dimensions intact
+  r_1 <- sccomp2_apply_design(
+    params,
+    XB = XB[1L, , drop = FALSE],
+    XA = XA[1L, , drop = FALSE],
+    XC = XC[1L, , drop = FALSE]
+  )
+  expect_true(is.matrix(r_1[[1L]]$mu_clr))
+  expect_equal(dim(r_1[[1L]]$mu_clr), c(1L, M))
+  expect_length(r_1[[1L]]$variability_scale, 1L)
+  expect_length(r_1[[1L]]$Sigma_clr, 1L)
+  expect_equal(dim(r_1[[1L]]$Sigma_clr[[1L]]), c(M, M))
+
+  # Minimal M = 2 (D = 1) edge case
+  draws_m2 <- data.frame(
+    `alpha_shift[1]` = c(0.3, -0.1),
+    `beta[1,1]` = c(0.8, -0.4),
+    `diag_tV[1,1]` = c(0.0, 0.0),
+    check.names = FALSE
+  )
+  p_m2 <- sccomp2_extract_parameters(draws_m2)
+  X1 <- matrix(1, nrow = 1L, ncol = 1L)
+  r_m2 <- sccomp2_apply_design(p_m2, XB = X1, XA = X1, XC = X1, cell_groups = c("A", "B"))
+  expect_equal(dim(r_m2[[1L]]$mu_clr), c(1L, 2L))
+  expect_equal(unname(rowSums(r_m2[[1L]]$mu_clr)), 0, tolerance = 1e-14)
+  expect_equal(dim(r_m2[[1L]]$Sigma_clr[[1L]]), c(2L, 2L))
+  expect_equal(unname(rowSums(r_m2[[1L]]$Sigma_clr[[1L]])), c(0, 0), tolerance = 1e-14)
+})
+
+test_that("sccomp2_apply_design supports custom isometric basis and rownames fallback", {
+  M <- 5L
+  D <- M - 1L
+  syn <- make_synthetic_lnm_draws(
+    n_iter = 2L, n_chains = 1L,
+    A = 1L, B = 2L, C = 1L, M = M,
+    seed = 706L
+  )
+  params <- sccomp2_extract_parameters(syn$draws_df)
+
+  # Rotate canonical Helmert basis by an arbitrary orthogonal D x D matrix Q
+  set.seed(706L)
+  Q <- qr.Q(qr(matrix(rnorm(D * D), nrow = D, ncol = D)))
+  H_custom <- sccomp2_helmert_basis(M) %*% Q
+  rownames(H_custom) <- paste0("taxon_", seq_len(M))
+
+  XB <- cbind(1, c(0, 1))
+  XA <- matrix(1, nrow = 2L, ncol = 1L)
+  XC <- matrix(1, nrow = 2L, ncol = 1L)
+
+  res_custom <- sccomp2_apply_design(params, XB = XB, XA = XA, XC = XC, basis = H_custom)
+
+  # rownames(basis) automatically used when cell_groups = NULL
+  expect_identical(colnames(res_custom[[1L]]$mu_clr), rownames(H_custom))
+  expect_identical(dimnames(res_custom[[1L]]$Sigma_clr[[1L]]), list(rownames(H_custom), rownames(H_custom)))
+
+  # Explicit cell_groups overrides rownames(basis)
+  override_names <- paste0("grp_", seq_len(M))
+  res_override <- sccomp2_apply_design(
+    params, XB = XB, XA = XA, XC = XC,
+    basis = H_custom, cell_groups = override_names
+  )
+  expect_identical(colnames(res_override[[1L]]$mu_clr), override_names)
+
+  # Exact match to custom basis formulas and CLR invariants
+  for (d in seq_along(params)) {
+    p <- params[[d]]
+    expected_mu <- (XB %*% p$beta) %*% t(H_custom)
+    expect_equal(unname(res_custom[[d]]$mu_clr), unname(expected_mu), tolerance = 1e-12)
+    expect_equal(unname(rowSums(res_custom[[d]]$mu_clr)), c(0, 0), tolerance = 1e-12)
+
+    expected_S <- exp(2 * p$alpha_shift[1L]) * (H_custom %*% expm::expm(p$tV[[1L]]) %*% t(H_custom))
+    expect_equal(unname(res_custom[[d]]$Sigma_clr[[1L]]), unname(expected_S), tolerance = 1e-12)
+    expect_equal(unname(rowSums(res_custom[[d]]$Sigma_clr[[1L]])), rep(0, M), tolerance = 1e-12)
+  }
+})
+
+test_that("sccomp2_apply_design deduplicates identical XC and (XA, XC) rows without precision loss", {
+  # Exact IEEE-754 deduplication handles -0.0 == +0.0 and separates 1e-15 differences
+  eps <- 1e-15
+  mat_test <- rbind(
+    c(1.0, 0.0),
+    c(1.0, -0.0),
+    c(1.0, 1.0),
+    c(1.0, 1.0 + eps),
+    c(1.0, 0.0)
+  )
+  dedup <- .sccomp2_unique_row_index(mat_test)
+  expect_identical(nrow(dedup$unique_rows), 3L)
+  expect_identical(dedup$row_map, c(1L, 1L, 2L, 3L, 1L))
+
+  # Repeated XC rows with varying XA match row-by-row calculation exactly
+  M <- 4L
+  syn <- make_synthetic_lnm_draws(
+    n_iter = 2L, n_chains = 1L,
+    A = 2L, B = 1L, C = 2L, M = M,
+    seed = 707L
+  )
+  params <- sccomp2_extract_parameters(syn$draws_df)
+
+  XA <- rbind(c(1, 0), c(1, 0), c(1, 0.5), c(1, 1.0), c(1, 0.5), c(1, 1.0))
+  XC <- rbind(c(1, 0), c(1, 0), c(1, 0),   c(1, 1.0), c(1, 0),   c(1, 1.0))
+  res_batch <- sccomp2_apply_design(params, XA = XA, XC = XC)
+
+  for (n in seq_len(nrow(XA))) {
+    res_single <- sccomp2_apply_design(
+      params,
+      XA = XA[n, , drop = FALSE],
+      XC = XC[n, , drop = FALSE]
+    )
+    for (d in seq_along(params)) {
+      expect_identical(res_batch[[d]]$Sigma_clr[[n]], res_single[[d]]$Sigma_clr[[1L]])
+      expect_identical(res_batch[[d]]$variability_scale[[n]], res_single[[d]]$variability_scale[[1L]])
+    }
+  }
+})
+
+test_that("sccomp2_apply_design validates arguments and error conditions clearly", {
+  syn <- make_synthetic_lnm_draws(
+    n_iter = 2L, n_chains = 1L,
+    A = 2L, B = 3L, C = 2L, M = 4L,
+    seed = 708L
+  )
+  params <- sccomp2_extract_parameters(syn$draws_df)
+  XB <- matrix(1, nrow = 2L, ncol = 3L)
+  XA <- matrix(1, nrow = 2L, ncol = 2L)
+  XC <- matrix(1, nrow = 2L, ncol = 2L)
+
+  # Invalid params
+  expect_error(sccomp2_apply_design(list(), XB = XB), "non-empty list")
+  expect_error(sccomp2_apply_design(data.frame(a = 1), XB = XB), "non-empty list")
+  expect_error(sccomp2_apply_design(list("bad"), XB = XB), "named list")
+
+  # No designs supplied
+  expect_error(sccomp2_apply_design(params), "at least one design matrix")
+
+  # Non-matrix / non-numeric / empty / non-finite designs
+  expect_error(sccomp2_apply_design(params, XB = c(1, 2, 3)), "numeric matrix")
+  expect_error(sccomp2_apply_design(params, XB = matrix("a", 2L, 3L)), "numeric matrix")
+  expect_error(sccomp2_apply_design(params, XB = matrix(numeric(0), 0L, 3L)), "at least 1 row")
+  XB_na <- XB; XB_na[1L, 1L] <- NA_real_
+  expect_error(sccomp2_apply_design(params, XB = XB_na), "finite")
+  XC_inf <- XC; XC_inf[1L, 1L] <- Inf
+  expect_error(sccomp2_apply_design(params, XC = XC_inf), "finite")
+
+  # Row count mismatch across designs
+  expect_error(
+    sccomp2_apply_design(params, XB = XB, XA = matrix(1, nrow = 3L, ncol = 2L)),
+    "same number of rows"
+  )
+
+  # Column count mismatches vs parameter dimensions
+  expect_error(sccomp2_apply_design(params, XB = matrix(1, 2L, 2L)), "nrow\\(beta\\)")
+  expect_error(sccomp2_apply_design(params, XA = matrix(1, 2L, 3L)), "length\\(alpha_shift\\)")
+  expect_error(sccomp2_apply_design(params, XC = matrix(1, 2L, 1L)), "length\\(tV\\)")
+
+  # Random-effect design passed when RE parameters absent
+  expect_error(
+    sccomp2_apply_design(params, XB = XB, XBR = matrix(1, 2L, 2L)),
+    "beta_random"
+  )
+  expect_error(
+    sccomp2_apply_design(params, XB = XB, XBR2 = matrix(1, 2L, 2L)),
+    "beta_random_2"
+  )
+
+  # Invalid basis and cell_groups
+  expect_error(
+    sccomp2_apply_design(params, XB = XB, basis = matrix(1, 3L, 3L)),
+    "dimension 4 x 3"
+  )
+  expect_error(
+    sccomp2_apply_design(params, XB = XB, basis = matrix(NA_real_, 4L, 3L)),
+    "finite numeric matrix"
+  )
+  expect_error(
+    sccomp2_apply_design(params, XB = XB, cell_groups = c("a", "b")),
+    "length 4"
+  )
+  expect_error(
+    sccomp2_apply_design(params, XB = XB, cell_groups = c("a", "b", "c", NA_character_)),
+    "without NAs"
+  )
+})
