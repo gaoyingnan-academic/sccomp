@@ -33,6 +33,7 @@ Imports:
     readr,
     stringr,
     glue,
+    expm,
     SingleCellExperiment,
     posterior
 Suggests:
