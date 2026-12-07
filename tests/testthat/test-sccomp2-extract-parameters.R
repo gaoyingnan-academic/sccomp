@@ -878,12 +878,17 @@ test_that("sccomp2_apply_design matches Stan ILR, scaling, matrix_exp, and CLR e
     p <- params[[d]]
     res <- applied[[d]]
 
-    expect_identical(names(res), c("mu_clr", "variability_scale", "Sigma_clr"))
+    expect_identical(
+      names(res),
+      c("mu_clr", "variability_scale", "Sigma_clr", "log_vcov_lower")
+    )
     expect_equal(dim(res$mu_clr), c(N, M))
     expect_identical(rownames(res$mu_clr), rownames(XB))
     expect_identical(colnames(res$mu_clr), cell_names)
     expect_identical(names(res$variability_scale), rownames(XB))
     expect_identical(names(res$Sigma_clr), rownames(XB))
+    expect_identical(names(res$log_vcov_lower), rownames(XB))
+    expect_length(res$log_vcov_lower, N)
 
     # Reference Stan composition mean: mu_clr = (XB * beta) * H^T
     mu_ilr_ref <- XB %*% p$beta
@@ -903,6 +908,20 @@ test_that("sccomp2_apply_design matches Stan ILR, scaling, matrix_exp, and CLR e
         log_V_ref <- log_V_ref + XC[n, c_idx] * p$tV[[c_idx]]
       }
       log_V_ref <- 0.5 * (log_V_ref + t(log_V_ref))
+
+      # Packed design-applied log-VCoV matches Stan diag + subdiagonal order
+      packed_ref <- .sccomp2_vectors_from_sym_matrix(log_V_ref)
+      expect_equal(res$log_vcov_lower[[n]], packed_ref, tolerance = 1e-12)
+      expect_length(res$log_vcov_lower[[n]], as.integer(D * (D + 1L) / 2L))
+      # Round-trip: unpacking packed diag/offdiag rebuilds log_V_n
+      expect_equal(
+        sccomp2_sym_matrix_from_vectors(
+          packed_ref[seq_len(D)],
+          packed_ref[seq.int(D + 1L, length(packed_ref))]
+        ),
+        log_V_ref,
+        tolerance = 1e-12
+      )
 
       # Exact Stan unvectorized_matrix_exp_spd + LNM_under_ILR cov_function:
       # XLv = cholesky_decompose(Q * diag(exp(lambda)) * Q')
@@ -1084,21 +1103,25 @@ test_that("sccomp2_apply_design handles partial design subsets, N = 1, and M = 2
 
   # XC only (unscaled normalized determinant-1 covariance in ILR)
   r_c <- sccomp2_apply_design(params, XC = XC)
-  expect_identical(names(r_c[[1L]]), "Sigma_clr")
+  expect_identical(names(r_c[[1L]]), c("Sigma_clr", "log_vcov_lower"))
   expect_length(r_c[[1L]]$Sigma_clr, 2L)
+  expect_length(r_c[[1L]]$log_vcov_lower, 2L)
+  expect_length(r_c[[1L]]$log_vcov_lower[[1L]], as.integer((M - 1L) * M / 2L)) # D*(D+1)/2 with D=M-1
   ev_unscaled <- sort(eigen(r_c[[1L]]$Sigma_clr[[1L]], symmetric = TRUE, only.values = TRUE)$values)
   expect_equal(ev_unscaled[1L], 0, tolerance = 1e-11)
   expect_equal(prod(ev_unscaled[-1L]), 1, tolerance = 1e-10)
 
   # XA + XC only
   r_ac <- sccomp2_apply_design(params, XA = XA, XC = XC)
-  expect_identical(names(r_ac[[1L]]), c("variability_scale", "Sigma_clr"))
+  expect_identical(names(r_ac[[1L]]), c("variability_scale", "Sigma_clr", "log_vcov_lower"))
   for (n in 1L:2L) {
     expect_equal(
       r_ac[[1L]]$Sigma_clr[[n]],
       (r_ac[[1L]]$variability_scale[[n]]^2) * r_c[[1L]]$Sigma_clr[[n]],
       tolerance = 1e-12
     )
+    # log_vcov_lower is unscaled (depends on XC only, not XA)
+    expect_identical(r_ac[[1L]]$log_vcov_lower[[n]], r_c[[1L]]$log_vcov_lower[[n]])
   }
 
   # Single-row design (N = 1) keeps matrix / list dimensions intact
@@ -1113,8 +1136,9 @@ test_that("sccomp2_apply_design handles partial design subsets, N = 1, and M = 2
   expect_length(r_1[[1L]]$variability_scale, 1L)
   expect_length(r_1[[1L]]$Sigma_clr, 1L)
   expect_equal(dim(r_1[[1L]]$Sigma_clr[[1L]]), c(M, M))
+  expect_length(r_1[[1L]]$log_vcov_lower, 1L)
 
-  # Minimal M = 2 (D = 1) edge case
+  # Minimal M = 2 (D = 1) edge case: packed vector is just the single diagonal entry
   draws_m2 <- data.frame(
     `alpha_shift[1]` = c(0.3, -0.1),
     `beta[1,1]` = c(0.8, -0.4),
@@ -1128,6 +1152,8 @@ test_that("sccomp2_apply_design handles partial design subsets, N = 1, and M = 2
   expect_equal(unname(rowSums(r_m2[[1L]]$mu_clr)), 0, tolerance = 1e-14)
   expect_equal(dim(r_m2[[1L]]$Sigma_clr[[1L]]), c(2L, 2L))
   expect_equal(unname(rowSums(r_m2[[1L]]$Sigma_clr[[1L]])), c(0, 0), tolerance = 1e-14)
+  expect_equal(r_m2[[1L]]$log_vcov_lower[[1L]], 0, tolerance = 1e-14)
+  expect_length(r_m2[[1L]]$log_vcov_lower[[1L]], 1L)
 })
 
 test_that("sccomp2_apply_design supports custom isometric basis and rownames fallback", {
@@ -1213,8 +1239,66 @@ test_that("sccomp2_apply_design deduplicates identical XC and (XA, XC) rows with
     for (d in seq_along(params)) {
       expect_identical(res_batch[[d]]$Sigma_clr[[n]], res_single[[d]]$Sigma_clr[[1L]])
       expect_identical(res_batch[[d]]$variability_scale[[n]], res_single[[d]]$variability_scale[[1L]])
+      expect_identical(res_batch[[d]]$log_vcov_lower[[n]], res_single[[d]]$log_vcov_lower[[1L]])
     }
   }
+})
+
+test_that("log_vcov_lower packing matches Stan subdiagonal order (not lower.tri)", {
+  # Explicit 3 x 3 matrix: D = 3, packed length = 6
+  # Stan offdiag order by subdiagonals: (2,1), (3,2), (3,1)
+  # NOT column-major lower.tri which would be (2,1), (3,1), (3,2)
+  mat <- matrix(
+    c(
+      1.1, 0.2, 0.4,
+      0.2, -0.5, 0.3,
+      0.4, 0.3, -0.6
+    ),
+    nrow = 3L, ncol = 3L, byrow = TRUE
+  )
+  packed <- .sccomp2_vectors_from_sym_matrix(mat)
+  expect_equal(packed, c(1.1, -0.5, -0.6, 0.2, 0.3, 0.4), tolerance = 1e-15)
+  expect_false(identical(
+    packed[4:6],
+    mat[lower.tri(mat)] # column-major lower.tri: (2,1)=0.2, (3,1)=0.4, (3,2)=0.3
+  ))
+  expect_equal(
+    sccomp2_sym_matrix_from_vectors(packed[1:3], packed[4:6]),
+    mat,
+    tolerance = 1e-15
+  )
+
+  # End-to-end: design-applied packing uses the same order as extract's reconstruction
+  D <- 3L
+  C <- 2L
+  diag_tV <- rbind(c(0.2, -0.1, -0.1), c(-0.3, 0.4, -0.1))
+  # offdiag length = 3 for D = 3; fill known Stan-order values
+  offdiag_tV <- rbind(c(0.15, -0.05, 0.25), c(0.05, 0.10, -0.20))
+  tV <- sccomp2_reconstruct_log_vcov(diag_tV, offdiag_tV)
+  params <- list(list(
+    alpha_shift = 0,
+    beta = matrix(0, nrow = 1L, ncol = D),
+    tV = tV
+  ))
+  attr(params, "draw_metadata") <- tibble::tibble(.chain = 1L, .iteration = 1L, .draw = 1L)
+
+  XC <- rbind(c(1, 0), c(0, 1), c(0.5, 0.5))
+  res <- sccomp2_apply_design(params, XC = XC)
+
+  for (n in seq_len(3L)) {
+    log_V_n <- XC[n, 1L] * tV[[1L]] + XC[n, 2L] * tV[[2L]]
+    expect_equal(
+      res[[1L]]$log_vcov_lower[[n]],
+      .sccomp2_vectors_from_sym_matrix(log_V_n),
+      tolerance = 1e-12
+    )
+  }
+  # First design row equals packed diag_tV[1,] + offdiag_tV[1,]
+  expect_equal(
+    res[[1L]]$log_vcov_lower[[1L]],
+    c(diag_tV[1L, ], offdiag_tV[1L, ]),
+    tolerance = 1e-12
+  )
 })
 
 test_that("sccomp2_apply_design validates arguments and error conditions clearly", {

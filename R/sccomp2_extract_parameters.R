@@ -198,6 +198,13 @@ sccomp2_extract_parameters <- function(x, include_raw = FALSE) {
 #'     When `XC` is supplied without `XA`, \eqn{s_n = 1} (no variability
 #'     scaling) is used, returning the normalized (determinant-1 in ILR)
 #'     covariance structure in CLR space.
+#'   \item Design-applied log-VCoV packing (when `XC` is supplied): each
+#'     symmetric \eqn{\log V_n} is also packed into a numeric vector of length
+#'     \eqn{D(D+1)/2} as main diagonal followed by lower off-diagonals in the
+#'     exact subdiagonal order of Stan's `sym_matrix_from_vectors()`
+#'     (`inst/stan/matrix_exponential_and_logarithm.stan`), i.e. the reverse of
+#'     reconstruction used by [sccomp2_extract_parameters()]. This packing does
+#'     not include variability scaling (`alpha_shift` / `XA`).
 #' }
 #'
 #' Identical rows of `XC` (and identical `(XA, XC)` pairs) are deduplicated
@@ -241,6 +248,12 @@ sccomp2_extract_parameters <- function(x, include_raw = FALSE) {
 #'       semi-definite `M x M` CLR covariance matrices (row and column sums
 #'       equal to 0 for any zero-column-sum basis). Present when `XC` is
 #'       supplied.
+#'     \item `log_vcov_lower`: list of length `N` of numeric vectors of length
+#'       `D * (D + 1) / 2` packing each design-applied ILR log-VCoV
+#'       `\log V_n` as main diagonal followed by lower off-diagonals in Stan's
+#'       subdiagonal order (same order as `diag_tV` / `offdiag_tV` packing;
+#'       reverse of [sccomp2_sym_matrix_from_vectors()]). Present when `XC` is
+#'       supplied (same condition as `Sigma_clr`).
 #'   }
 #'
 #' @export
@@ -542,16 +555,20 @@ sccomp2_apply_design <- function(params,
     }
 
     # 3. Covariance matrix: exp(2 * XA %*% alpha_shift) * H %*% expm(XC * tV) %*% H^T
+    #    Plus Stan-packed design-applied log-VCoV lower triangle (diag + subdiagonals).
     if (need_sigma) {
       # Vectorized linear combination across C log-VCoV matrices for unique XC rows
       tV_mat <- do.call(rbind, lapply(p$tV, as.numeric))
       XtV_unique <- xc_dedup$unique_rows %*% tV_mat
       n_u_c <- nrow(XtV_unique)
+      sym_idx <- .sccomp2_sym_matrix_indices(D)
 
       V_clr_unique <- vector("list", n_u_c)
+      log_vcov_lower_unique <- vector("list", n_u_c)
       for (u in seq_len(n_u_c)) {
         log_V <- matrix(XtV_unique[u, ], nrow = D, ncol = D)
         log_V <- 0.5 * (log_V + t(log_V))
+        log_vcov_lower_unique[[u]] <- .sccomp2_vectors_from_sym_matrix(log_V, sym_idx)
         V_ilr <- expm::expm(log_V)
         V_ilr <- 0.5 * (V_ilr + t(V_ilr))
         V_clr <- H %*% V_ilr %*% Ht
@@ -561,6 +578,8 @@ sccomp2_apply_design <- function(params,
         }
         V_clr_unique[[u]] <- V_clr
       }
+
+      log_vcov_lower <- log_vcov_lower_unique[xc_dedup$row_map]
 
       if (need_scale) {
         n_u_ac <- length(xac_dedup$first_idx)
@@ -577,8 +596,10 @@ sccomp2_apply_design <- function(params,
 
       if (!is.null(design_rownames)) {
         names(Sigma_clr) <- design_rownames
+        names(log_vcov_lower) <- design_rownames
       }
       entry$Sigma_clr <- Sigma_clr
+      entry$log_vcov_lower <- log_vcov_lower
     }
 
     out[[d]] <- entry
@@ -832,6 +853,37 @@ sccomp2_sym_matrix_from_vectors <- function(diag_v, offdiag_v = numeric(0)) {
   }
   dim(buf) <- c(D, D)
   buf
+}
+
+#' Pack a symmetric matrix into Stan `diag` + subdiagonal `off_diag` vectors
+#'
+#' Exact reverse of [sccomp2_sym_matrix_from_vectors()] / Stan's
+#' `sym_matrix_from_vectors()`: returns `c(diag, off_diag)` where `off_diag`
+#' follows successive subdiagonals
+#' (`(2,1), (3,2), ..., (D,D-1), (3,1), ..., (D,1)`), not column-major
+#' `lower.tri()`.
+#'
+#' @param mat Symmetric numeric `D x D` matrix.
+#' @param sym_idx Optional precomputed index list from
+#'   [`.sccomp2_sym_matrix_indices()`].
+#' @return Numeric vector of length `D * (D + 1) / 2`.
+#' @keywords internal
+#' @noRd
+.sccomp2_vectors_from_sym_matrix <- function(mat, sym_idx = NULL) {
+  if (!is.matrix(mat) || !is.numeric(mat) || nrow(mat) != ncol(mat) || nrow(mat) < 1L) {
+    stop("sccomp2 says: `mat` must be a non-empty square numeric matrix.")
+  }
+  D <- nrow(mat)
+  if (is.null(sym_idx)) {
+    sym_idx <- .sccomp2_sym_matrix_indices(D)
+  } else if (!identical(as.integer(sym_idx$D), as.integer(D))) {
+    stop(sprintf(
+      "sccomp2 says: `sym_idx$D` (%d) does not match `nrow(mat)` (%d).",
+      sym_idx$D, D
+    ))
+  }
+  buf <- as.numeric(mat)
+  c(buf[sym_idx$diag_pos], if (sym_idx$n_off > 0L) buf[sym_idx$lower_pos] else numeric(0))
 }
 
 #' Reconstruct per-covariate symmetric log-VCoV matrices from `diag_tV` & `offdiag_tV`
