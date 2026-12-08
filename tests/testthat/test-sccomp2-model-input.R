@@ -115,8 +115,8 @@ test_that("sccomp2_data_spread_to_model_input works without random effects and f
   expect_setequal(colnames(model_input$y_proportion), c("g1", "g2", "g3"))
 
   # Student-t toggles default to all-normal; nu present but unused
-  expect_identical(model_input$use_student_t, c(0L, 0L, 0L, 0L))
-  expect_equal(model_input$prior_student_nu, c(3, 3, 3, 3))
+  expect_identical(model_input$use_student_t, c(0L, 0L, 0L, 0L, 0L))
+  expect_equal(model_input$prior_student_nu, c(3, 3, 3, 3, 3))
 })
 
 test_that("sccomp2_data_spread_to_model_input accepts Student-t prior overrides", {
@@ -141,24 +141,32 @@ test_that("sccomp2_data_spread_to_model_input accepts Student-t prior overrides"
     .sample = my_sample,
     random_effect_elements = re_elements,
     prior = list(
-      use_student_t = c(1, 0, 1, 0),
-      prior_student_nu = c(5, 3, 7, 3)
+      # slots: A, B, C diag, C offdiag, RE sigma_raw
+      use_student_t = c(1, 0, 1, 0, 1),
+      prior_student_nu = c(5, 3, 7, 3, 4)
     )
   )
 
-  expect_identical(model_input$use_student_t, c(1L, 0L, 1L, 0L))
-  expect_equal(model_input$prior_student_nu, c(5, 3, 7, 3))
+  expect_identical(model_input$use_student_t, c(1L, 0L, 1L, 0L, 1L))
+  expect_equal(model_input$prior_student_nu, c(5, 3, 7, 3, 4))
 })
 
 test_that("sccomp2_normalise_student_t_priors validates slot vectors", {
   ok <- sccomp2_default_priors(A = 1L, B = 1L, C = 1L, M = 3L)
-  expect_identical(sccomp2_normalise_student_t_priors(ok)$use_student_t, c(0L, 0L, 0L, 0L))
+  expect_identical(
+    sccomp2_normalise_student_t_priors(ok)$use_student_t,
+    c(0L, 0L, 0L, 0L, 0L)
+  )
 
   bad_use <- ok
-  bad_use$use_student_t <- c(1, 2, 0, 0)
+  bad_use$use_student_t <- c(1, 2, 0, 0, 0)
   expect_error(sccomp2_normalise_student_t_priors(bad_use), "use_student_t")
 
+  bad_len <- ok
+  bad_len$use_student_t <- c(0L, 0L, 0L, 0L)
+  expect_error(sccomp2_normalise_student_t_priors(bad_len), "use_student_t")
+
   bad_nu <- ok
-  bad_nu$prior_student_nu <- c(3, 0, 3, 3)
+  bad_nu$prior_student_nu <- c(3, 0, 3, 3, 3)
   expect_error(sccomp2_normalise_student_t_priors(bad_nu), "prior_student_nu")
 })

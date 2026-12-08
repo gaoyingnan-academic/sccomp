@@ -47,10 +47,10 @@ data{
 
   // Same Student-t toggles as the sampler (data-list compatibility for GQ).
   // Slot mapping: [1]=A alpha_shift_raw, [2]=B beta_raw,
-  // [3]=C diag/offdiag_tV_raw, [4]=composition RE raws / std_normal hyperparams.
+  // [3]=C diag_tV_raw, [4]=C offdiag_tV_raw, [5]=beta_random_sigma_raw(_2).
   // Unused in the empty model{} block; kept so fitted data can be reused.
-  array[4] int<lower=0, upper=1> use_student_t;
-  vector<lower=0>[4] prior_student_nu;
+  array[5] int<lower=0, upper=1> use_student_t;
+  vector<lower=0>[5] prior_student_nu;
   
   // Composition random effects on the B (mean) axis — max 2 groupings.
   // Unique-row designs XBR / XBR2 (like XA/XB/XC); gate on ncol_XBR[k] > 0 (no is_random_effect).

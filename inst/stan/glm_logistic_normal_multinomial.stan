@@ -49,13 +49,15 @@ data{
   // Slot mapping (LNM design naming):
   //   [1] A variability — alpha_shift_raw
   //   [2] B composition — beta_raw
-  //   [3] C covariance — diag_tV_raw, offdiag_tV_raw
-  //   [4] composition RE raws — beta_random_raw(_2), beta_random_sigma_raw(_2),
-  //       plus RE hyperparams that already use std_normal
-  //       (beta_random_sigma_mu/sigma, zero_beta_random). LKJ corr factors unchanged.
-  array[4] int<lower=0, upper=1> use_student_t;
+  //   [3] C diag (log-VCoV; eigenvalue-related) — diag_tV_raw
+  //   [4] C offdiag (log-VCoV) — offdiag_tV_raw
+  //   [5] RE factor-SD residual — beta_random_sigma_raw(_2) only.
+  //       beta_random_raw(_2) stays std_normal (non-centred MVN via Cholesky);
+  //       beta_random_sigma_mu/sigma and zero_beta_random stay std_normal;
+  //       LKJ corr factors unchanged.
+  array[5] int<lower=0, upper=1> use_student_t;
   // Degrees of freedom per slot when use_student_t[k] == 1 (unused otherwise).
-  vector<lower=0>[4] prior_student_nu;
+  vector<lower=0>[5] prior_student_nu;
   
   // Composition random effects on the B (mean) axis — max 2 groupings.
   // Unique-row designs XBR / XBR2 (like XA/XB/XC); gate on ncol_XBR[k] > 0 (no is_random_effect).
@@ -301,8 +303,8 @@ model{
       );
   }
   
-  // Priors on non-centred raw parameters (and RE hyperparams that already
-  // use std_normal). use_student_t slots: [1]=A, [2]=B, [3]=C, [4]=RE.
+  // Priors on non-centred raw parameters.
+  // use_student_t: [1]=A, [2]=B, [3]=C diag, [4]=C offdiag, [5]=RE sigma_raw.
   // Student-t is Stan's standard student_t(nu, mu=0, sigma=1).
   if(use_student_t[1] == 1){
     alpha_shift_raw ~ student_t(prior_student_nu[1], 0, 1);
@@ -317,40 +319,38 @@ model{
   }
 
   if(use_student_t[3] == 1){
-    for(c in 1:C){
-      diag_tV_raw[c,] ~ student_t(prior_student_nu[3], 0, 1);
-      offdiag_tV_raw[c] ~ student_t(prior_student_nu[3], 0, 1);
-    }
+    for(c in 1:C) diag_tV_raw[c,] ~ student_t(prior_student_nu[3], 0, 1);
   }else{
-    for(c in 1:C){
-      diag_tV_raw[c,] ~ std_normal();
-      offdiag_tV_raw[c] ~ std_normal();
-    }
+    for(c in 1:C) diag_tV_raw[c,] ~ std_normal();
   }
 
-  // Composition RE priors (ILR-native; no mean–variability association)
+  if(use_student_t[4] == 1){
+    for(c in 1:C) offdiag_tV_raw[c] ~ student_t(prior_student_nu[4], 0, 1);
+  }else{
+    for(c in 1:C) offdiag_tV_raw[c] ~ std_normal();
+  }
+
+  // Composition RE priors (ILR-native; no mean–variability association).
+  // beta_random_raw stays Gaussian (feeds Cholesky MVN); only the
+  // non-centred factor-SD residual may use Student-t (slot 5).
   if(ncol_XBR[1]>0){
-    if(use_student_t[4] == 1){
-      for(k in 1:(M-1)) beta_random_raw[,k] ~ student_t(prior_student_nu[4], 0, 1);
-      for(k in 1:(M-1)) beta_random_sigma_raw[k] ~ student_t(prior_student_nu[4], 0, 1);
-      beta_random_sigma_mu ~ student_t(prior_student_nu[4], 0, 1);
-      beta_random_sigma_sigma ~ student_t(prior_student_nu[4], 0, 1);
-      zero_beta_random ~ student_t(prior_student_nu[4], 0, 1);
+    for(k in 1:(M-1)) beta_random_raw[,k] ~ std_normal();
+    if(use_student_t[5] == 1){
+      for(k in 1:(M-1)) beta_random_sigma_raw[k] ~ student_t(prior_student_nu[5], 0, 1);
     }else{
-      for(k in 1:(M-1)) beta_random_raw[,k] ~ std_normal();
       for(k in 1:(M-1)) beta_random_sigma_raw[k] ~ std_normal();
-      beta_random_sigma_mu ~ std_normal();
-      beta_random_sigma_sigma ~ std_normal();
-      zero_beta_random ~ std_normal();
     }
     for(k in 1:(M-1)) sigma_correlation_factor_B[k] ~ lkj_corr_cholesky(2);
+
+    beta_random_sigma_mu ~ std_normal();
+    beta_random_sigma_sigma ~ std_normal();
+    zero_beta_random ~ std_normal();
   }
   if(ncol_XBR[2]>0){
-    if(use_student_t[4] == 1){
-      for(k in 1:(M-1)) beta_random_raw_2[,k] ~ student_t(prior_student_nu[4], 0, 1);
-      for(k in 1:(M-1)) beta_random_sigma_raw_2[k] ~ student_t(prior_student_nu[4], 0, 1);
+    for(k in 1:(M-1)) beta_random_raw_2[,k] ~ std_normal();
+    if(use_student_t[5] == 1){
+      for(k in 1:(M-1)) beta_random_sigma_raw_2[k] ~ student_t(prior_student_nu[5], 0, 1);
     }else{
-      for(k in 1:(M-1)) beta_random_raw_2[,k] ~ std_normal();
       for(k in 1:(M-1)) beta_random_sigma_raw_2[k] ~ std_normal();
     }
     for(k in 1:(M-1)) sigma_correlation_factor_B_2[k] ~ lkj_corr_cholesky(2);

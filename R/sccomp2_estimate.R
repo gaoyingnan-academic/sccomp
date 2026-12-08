@@ -69,19 +69,21 @@
 #'   priors (\code{prior_*_norm_mean/sd} fields) and optional Student-t
 #'   toggles. Student-t fields (defaults keep existing normal behaviour):
 #'   \itemize{
-#'     \item \code{use_student_t}: length-4 integer vector of 0/1 flags
+#'     \item \code{use_student_t}: length-5 integer vector of 0/1 flags
 #'       toggling raw-parameter priors from \code{std_normal()} to
 #'       \code{student_t(nu, 0, 1)}. Slots:
 #'       \code{[1]} A variability (\code{alpha_shift_raw});
 #'       \code{[2]} B composition (\code{beta_raw});
-#'       \code{[3]} C covariance (\code{diag_tV_raw}, \code{offdiag_tV_raw});
-#'       \code{[4]} composition RE raws (\code{beta_random_raw(_2)},
-#'       \code{beta_random_sigma_raw(_2)}) and RE hyperparams that already
-#'       use \code{std_normal} (\code{beta_random_sigma_mu/sigma},
-#'       \code{zero_beta_random}). LKJ correlation factors are unchanged.
-#'     \item \code{prior_student_nu}: length-4 positive vector of degrees
+#'       \code{[3]} C diag (\code{diag_tV_raw}; eigenvalue-related);
+#'       \code{[4]} C offdiag (\code{offdiag_tV_raw});
+#'       \code{[5]} RE factor-SD residual (\code{beta_random_sigma_raw(_2)}
+#'       only). \code{beta_random_raw(_2)} stays Gaussian (non-centred
+#'       MVN via Cholesky); \code{beta_random_sigma_mu/sigma} and
+#'       \code{zero_beta_random} stay \code{std_normal}; LKJ corr factors
+#'       are unchanged.
+#'     \item \code{prior_student_nu}: length-5 positive vector of degrees
 #'       of freedom for each slot (used only when the matching toggle is
-#'       on; default \code{c(3,3,3,3)}).
+#'       on; default \code{c(3,3,3,3,3)}).
 #'   }
 #'   Usually left \code{NULL}.
 #' @param ... Passed to \code{cmdstanr} sample / VI helpers.
@@ -410,8 +412,9 @@ sccomp2_unique_design_map <- function(design) {
 #' \enumerate{
 #'   \item A variability — \code{alpha_shift_raw}
 #'   \item B composition — \code{beta_raw}
-#'   \item C covariance — \code{diag_tV_raw}, \code{offdiag_tV_raw}
-#'   \item composition RE raws / std_normal RE hyperparams
+#'   \item C diag — \code{diag_tV_raw}
+#'   \item C offdiag — \code{offdiag_tV_raw}
+#'   \item RE factor-SD residual — \code{beta_random_sigma_raw(_2)} only
 #' }
 #'
 #' @keywords internal
@@ -428,16 +431,16 @@ sccomp2_default_priors <- function(A, B, C, M) {
     prior_ltriV_norm_mean = matrix(0, nrow = C, ncol = cholesky_df),
     prior_ltriV_norm_sd = matrix(3, nrow = C, ncol = cholesky_df),
     # 0 = std_normal(); 1 = student_t(nu, 0, 1) for the matching slot
-    use_student_t = c(0L, 0L, 0L, 0L),
+    use_student_t = c(0L, 0L, 0L, 0L, 0L),
     # Unused when toggles are off; valid positive defaults for Stan bounds
-    prior_student_nu = c(3, 3, 3, 3)
+    prior_student_nu = c(3, 3, 3, 3, 3)
   )
 }
 
 #' Coerce / validate LNM Student-t prior toggles in a prior list.
 #'
-#' Expects \code{use_student_t} (length 4, 0/1) and \code{prior_student_nu}
-#' (length 4, positive). Slot mapping: A, B, C, composition RE.
+#' Expects \code{use_student_t} (length 5, 0/1) and \code{prior_student_nu}
+#' (length 5, positive). Slots: A, B, C diag, C offdiag, RE sigma_raw.
 #'
 #' @keywords internal
 #' @noRd
@@ -447,18 +450,18 @@ sccomp2_normalise_student_t_priors <- function(priors) {
   if (is.null(use) || is.null(nu)) {
     stop("sccomp2 says: priors must include `use_student_t` and `prior_student_nu`.")
   }
-  if (!is.numeric(use) || length(use) != 4L || any(is.na(use)) ||
+  if (!is.numeric(use) || length(use) != 5L || any(is.na(use)) ||
       any(!use %in% c(0, 1))) {
     stop(
-      "sccomp2 says: `use_student_t` must be a length-4 vector of 0/1 ",
-      "(slots: A variability, B composition, C covariance, composition RE); got ",
+      "sccomp2 says: `use_student_t` must be a length-5 vector of 0/1 ",
+      "(slots: A, B, C diag, C offdiag, RE sigma_raw); got ",
       paste(deparse(use), collapse = " "), "."
     )
   }
-  if (!is.numeric(nu) || length(nu) != 4L || any(!is.finite(nu)) || any(nu <= 0)) {
+  if (!is.numeric(nu) || length(nu) != 5L || any(!is.finite(nu)) || any(nu <= 0)) {
     stop(
-      "sccomp2 says: `prior_student_nu` must be a length-4 vector of finite ",
-      "numbers > 0 (df per A/B/C/RE slot); got ",
+      "sccomp2 says: `prior_student_nu` must be a length-5 vector of finite ",
+      "numbers > 0 (df per A/B/C-diag/C-offdiag/RE-sigma slot); got ",
       paste(deparse(nu), collapse = " "), "."
     )
   }
