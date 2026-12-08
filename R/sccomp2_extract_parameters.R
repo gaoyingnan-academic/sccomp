@@ -40,10 +40,12 @@
 #' }
 #'
 #' Design-applied quantities (`Xalpha_shift`, `Xbeta`, `XtV`, `XBRbeta`,
-#' `XBRbeta2`), sampler diagnostics, and generated quantities are excluded.
-#' Draw order is preserved; `.chain`, `.iteration`, and `.draw` metadata are
-#' attached as the `"draw_metadata"` attribute on the outer list rather than
-#' included inside each per-draw parameter list.
+#' `XBRbeta2`) are not written to CmdStan draw CSVs (they are model/GQ
+#' locals); [sccomp2_apply_design()] rebuilds them in R. Sampler diagnostics
+#' and generated quantities are also excluded. Draw order is preserved;
+#' `.chain`, `.iteration`, and `.draw` metadata are attached as the
+#' `"draw_metadata"` attribute on the outer list rather than included inside
+#' each per-draw parameter list.
 #'
 #' @param x Posterior draws from an LNM fit: an `sccomp2_tbl` returned by
 #'   [sccomp2_estimate()] (uses its `"fit"` attribute), a `CmdStanMCMC` /
@@ -697,8 +699,9 @@ sccomp2_apply_design <- function(params,
 
 #' Design-free parameter specification for `glm_logistic_normal_multinomial.stan`
 #'
-#' Lists every design-free parameter (excluding design-applied `Xalpha_shift`,
-#' `Xbeta`, `XtV`, `XBRbeta`, `XBRbeta2`) and its Stan container type. Note
+#' Lists every design-free parameter (design-applied `Xalpha_shift`,
+#' `Xbeta`, `XtV`, `XBRbeta`, `XBRbeta2` are model/GQ locals, not CSV draws)
+#' and its Stan container type. Note
 #' that `tV` is reconstructed separately from `diag_tV` and `offdiag_tV` via
 #' [sccomp2_sym_matrix_from_vectors()].
 #'

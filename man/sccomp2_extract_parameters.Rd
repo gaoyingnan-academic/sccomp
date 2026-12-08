@@ -70,10 +70,12 @@ list of length \code{M-1} of numeric \verb{F2 x F2} matrices.
 }
 
 Design-applied quantities (\code{Xalpha_shift}, \code{Xbeta}, \code{XtV}, \code{XBRbeta},
-\code{XBRbeta2}), sampler diagnostics, and generated quantities are excluded.
-Draw order is preserved; \code{.chain}, \code{.iteration}, and \code{.draw} metadata are
-attached as the \code{"draw_metadata"} attribute on the outer list rather than
-included inside each per-draw parameter list.
+\code{XBRbeta2}) are not written to CmdStan draw CSVs (they are model/GQ
+locals); \code{\link{sccomp2_apply_design}} rebuilds them in R. Sampler
+diagnostics and generated quantities are also excluded. Draw order is
+preserved; \code{.chain}, \code{.iteration}, and \code{.draw} metadata are attached as
+the \code{"draw_metadata"} attribute on the outer list rather than included
+inside each per-draw parameter list.
 }
 \examples{
 draws <- data.frame(
