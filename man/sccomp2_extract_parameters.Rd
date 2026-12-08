@@ -20,7 +20,7 @@ If \code{TRUE}, also include any present raw/intermediate design-free Stan
 parameters (\code{alpha_shift_raw}, \code{beta_raw}, \code{diag_tV_raw},
 \code{diag_tV_raw_scaled}, \code{diag_tV}, \code{offdiag_tV_raw}, \code{offdiag_tV},
 \code{beta_random_raw}, \code{beta_random_raw_2}, \code{beta_random_sigma_raw},
-\code{beta_random_sigma_raw_2}, \code{zero_beta_random}).}
+\code{beta_random_sigma_raw_2}).}
 }
 \value{
 A list of length \code{n_draws} where each element is a named list of
@@ -70,10 +70,12 @@ list of length \code{M-1} of numeric \verb{F2 x F2} matrices.
 }
 
 Design-applied quantities (\code{Xalpha_shift}, \code{Xbeta}, \code{XtV}, \code{XBRbeta},
-\code{XBRbeta2}), sampler diagnostics, and generated quantities are excluded.
-Draw order is preserved; \code{.chain}, \code{.iteration}, and \code{.draw} metadata are
-attached as the \code{"draw_metadata"} attribute on the outer list rather than
-included inside each per-draw parameter list.
+\code{XBRbeta2}) are not written to CmdStan draw CSVs (they are model/GQ
+locals); \code{\link{sccomp2_apply_design}} rebuilds them in R. Sampler
+diagnostics and generated quantities are also excluded. Draw order is
+preserved; \code{.chain}, \code{.iteration}, and \code{.draw} metadata are attached as
+the \code{"draw_metadata"} attribute on the outer list rather than included
+inside each per-draw parameter list.
 }
 \examples{
 draws <- data.frame(
