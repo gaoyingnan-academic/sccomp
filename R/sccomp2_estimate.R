@@ -70,9 +70,8 @@
 #'       \code{[4]} C offdiag (\code{offdiag_tV_raw});
 #'       \code{[5]} RE factor-SD residual (\code{beta_random_sigma_raw(_2)}
 #'       only). \code{beta_random_raw(_2)} stays Gaussian (non-centred
-#'       MVN via Cholesky); \code{beta_random_sigma_mu/sigma} and
-#'       \code{zero_beta_random} stay \code{std_normal}; LKJ corr factors
-#'       are unchanged.
+#'       MVN via Cholesky); \code{beta_random_sigma_mu/sigma} stay
+#'       \code{std_normal}; LKJ corr factors are unchanged.
 #'     \item \code{prior_student_nu}: length-5 positive vector of degrees
 #'       of freedom for each slot (used only when the matching toggle is
 #'       on; default \code{c(3,3,3,3,3)}).
