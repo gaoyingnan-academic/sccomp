@@ -13,12 +13,11 @@
 #'
 #' For count data, the default \strong{two-step} strategy (from the LNM
 #' prototyping pipeline) first fits padded proportions, then uses the
-#' posterior summaries as priors for the count (Laplace-marginal) fit.
-#' Proportion posterior means are kept as prior centres; prior SDs for
-#' variability scale (A), composition (B), and covariance (C) are
-#' multiplied by inflation coefficients (default \code{2}) so the
-#' warm-start is less restrictive. RDS/qs2 persistence of fits is
-#' intentionally omitted.
+#' proportion posterior \emph{means} as prior centres for the count
+#' (Laplace-marginal) fit. Prior \emph{standard deviations} are never
+#' taken from that posterior: they stay at the user's \code{prior}
+#' overrides or the weakly informative defaults (SD = 3). RDS/qs2
+#' persistence of fits is intentionally omitted.
 #'
 #' @param .data A data frame / tibble with sample, cell-group, abundance,
 #'   and factor columns.
@@ -36,19 +35,9 @@
 #' @param inference_method \code{"hmc"}, \code{"pathfinder"}, or
 #'   \code{"variational"}. LNM count fits typically need \code{"hmc"}.
 #' @param two_step Logical. If \code{TRUE} (default) and \code{abundance}
-#'   is counts, run proportion warm-start then count fit.
-#' @param prior_sd_inflation_scale Positive scalar multiplied into
-#'   warm-start variability / scale (A / \code{alpha_shift}) prior SDs
-#'   (\code{prior_scale_norm_sd}). Default \code{2}.
-#' @param prior_sd_inflation_composition Positive scalar multiplied into
-#'   warm-start composition (B / \code{beta}) prior SDs
-#'   (\code{prior_mean_norm_sd}). Default \code{2}. Values \code{> 1}
-#'   loosen the count-step prior while keeping proportion posterior
-#'   means as centres.
-#' @param prior_sd_inflation_covariance Positive scalar multiplied into
-#'   warm-start covariance (C) prior SDs
-#'   (\code{prior_diagV_norm_sd} and \code{prior_ltriV_norm_sd}). Default
-#'   \code{2}. Same role as composition inflation for the VCoV axis.
+#'   is counts, run proportion warm-start then count fit. Only prior
+#'   means are informed by the proportion posterior; prior SDs keep
+#'   user / default weakly informative values.
 #' @param pad Numeric pad added to counts before normalising for the
 #'   proportion warm-start (default \code{0.5}).
 #' @param enable_loo Logical; request LOO quantities (GQ companion not
@@ -67,7 +56,10 @@
 #' @param cleanup_draw_files Logical; delete draw CSVs after fitting.
 #' @param prior Optional named list overriding default / warm-start
 #'   priors (\code{prior_*_norm_mean/sd} fields) and optional Student-t
-#'   toggles. Student-t fields (defaults keep existing normal behaviour):
+#'   toggles. Two-step warm-start only overwrites
+#'   \code{prior_*_norm_mean}; any \code{prior_*_norm_sd} supplied here
+#'   (or the weakly informative defaults) are kept for the count step.
+#'   Student-t fields (defaults keep existing normal behaviour):
 #'   \itemize{
 #'     \item \code{use_student_t}: length-5 integer vector of 0/1 flags
 #'       toggling raw-parameter priors from \code{std_normal()} to
@@ -127,9 +119,6 @@ sccomp2_estimate <- function(.data,
                              cores = parallel::detectCores(),
                              inference_method = "hmc",
                              two_step = TRUE,
-                             prior_sd_inflation_scale = 2,
-                             prior_sd_inflation_composition = 2,
-                             prior_sd_inflation_covariance = 2,
                              pad = 0.5,
                              enable_loo = FALSE,
                              enable_gof = FALSE,
@@ -261,11 +250,6 @@ sccomp2_estimate <- function(.data,
   dir.create(output_directory, showWarnings = FALSE, recursive = TRUE)
 
   if (two_step && !data_for_model$is_proportion) {
-    sccomp2_check_prior_sd_inflation(
-      prior_sd_inflation_scale,
-      prior_sd_inflation_composition,
-      prior_sd_inflation_covariance
-    )
     message("sccomp2 says: step 1/2 — proportion warm-start")
     data_prop <- sccomp2_as_proportion_input(data_for_model, pad = pad)
     fit_init <- sccomp2_fit_model(
@@ -280,23 +264,13 @@ sccomp2_estimate <- function(.data,
       cache_stan_model = cache_stan_model,
       ...
     )
-    warm_priors <- sccomp2_make_prior_from_fit(
-      fit_init,
-      data_prop,
-      prior_sd_inflation_scale = prior_sd_inflation_scale,
-      prior_sd_inflation_composition = prior_sd_inflation_composition,
-      prior_sd_inflation_covariance = prior_sd_inflation_covariance
-    )
+    # Means only: leave prior_*_norm_sd at user / weakly informative defaults
+    warm_priors <- sccomp2_make_prior_from_fit(fit_init, data_prop)
     data_for_model[names(warm_priors)] <- warm_priors
-    message(sprintf(
-      paste0(
-        "sccomp2 says: step 2/2 — count fit with warm-start priors ",
-        "(scale SD × %.3g, composition SD × %.3g, covariance SD × %.3g)"
-      ),
-      prior_sd_inflation_scale,
-      prior_sd_inflation_composition,
-      prior_sd_inflation_covariance
-    ))
+    message(
+      "sccomp2 says: step 2/2 — count fit with warm-start prior means ",
+      "(prior SDs unchanged from user input / defaults)"
+    )
   } else {
     message("sccomp2 says: estimation")
   }
@@ -351,9 +325,6 @@ sccomp2_estimate <- function(.data,
     add_attr(inference_method, "inference_method") |>
     add_attr("logistic_normal_multinomial", "noise_model") |>
     add_attr(two_step, "two_step") |>
-    add_attr(prior_sd_inflation_scale, "prior_sd_inflation_scale") |>
-    add_attr(prior_sd_inflation_composition, "prior_sd_inflation_composition") |>
-    add_attr(prior_sd_inflation_covariance, "prior_sd_inflation_covariance") |>
     add_class("sccomp2_tbl")
 
   estimate_tibble
@@ -470,69 +441,25 @@ sccomp2_normalise_student_t_priors <- function(priors) {
   priors
 }
 
-#' Validate two-step prior-SD inflation coefficients.
+#' Build warm-start prior means from a proportion-fit summary.
+#'
+#' Returns only \code{prior_*_norm_mean} fields (A scale, B composition,
+#' C diag / lower-tri). Prior SDs are intentionally omitted so the count
+#' step keeps user overrides or weakly informative defaults — never
+#' inflated proportion-posterior SDs.
 #'
 #' @keywords internal
 #' @noRd
-sccomp2_check_prior_sd_inflation <- function(scale, composition, covariance) {
-  vals <- list(
-    prior_sd_inflation_scale = scale,
-    prior_sd_inflation_composition = composition,
-    prior_sd_inflation_covariance = covariance
-  )
-  for (nm in names(vals)) {
-    val <- vals[[nm]]
-    if (!is.numeric(val) || length(val) != 1L || !is.finite(val) || val <= 0) {
-      stop(
-        "sccomp2 says: `", nm, "` must be a single finite number > 0; got ",
-        paste(deparse(val), collapse = " "), "."
-      )
-    }
-  }
-  invisible(NULL)
-}
-
-#' Build warm-start priors from a proportion-fit summary (targets_fit_LNM.R).
-#'
-#' Posterior means become prior centres. Posterior SDs for variability /
-#' scale (A), composition (B), and covariance (C) are multiplied by the
-#' corresponding inflation coefficients (default 2).
-#'
-#' @keywords internal
-#' @noRd
-sccomp2_make_prior_from_fit <- function(stan_fit,
-                                        stan_input,
-                                        prior_sd_inflation_scale = 2,
-                                        prior_sd_inflation_composition = 2,
-                                        prior_sd_inflation_covariance = 2) {
-  sccomp2_check_prior_sd_inflation(
-    prior_sd_inflation_scale,
-    prior_sd_inflation_composition,
-    prior_sd_inflation_covariance
-  )
+sccomp2_make_prior_from_fit <- function(stan_fit, stan_input) {
   scale_summary <- stan_fit$summary("alpha_shift")
   mean_summary <- stan_fit$summary("beta")
   diag_V_summary <- stan_fit$summary("diag_tV_raw_scaled")
   ltri_V_summary <- stan_fit$summary("offdiag_tV")
   list(
     prior_scale_norm_mean = scale_summary$mean,
-    prior_scale_norm_sd = pmax(scale_summary$sd, .Machine$double.eps) *
-      prior_sd_inflation_scale,
     prior_mean_norm_mean = matrix(mean_summary$mean, nrow = stan_input$B, byrow = FALSE),
-    prior_mean_norm_sd = matrix(
-      pmax(mean_summary$sd, .Machine$double.eps) * prior_sd_inflation_composition,
-      nrow = stan_input$B, byrow = FALSE
-    ),
     prior_diagV_norm_mean = matrix(diag_V_summary$mean, nrow = stan_input$C, byrow = FALSE),
-    prior_diagV_norm_sd = matrix(
-      pmax(diag_V_summary$sd, .Machine$double.eps) * prior_sd_inflation_covariance,
-      nrow = stan_input$C, byrow = FALSE
-    ),
-    prior_ltriV_norm_mean = matrix(ltri_V_summary$mean, nrow = stan_input$C, byrow = FALSE),
-    prior_ltriV_norm_sd = matrix(
-      pmax(ltri_V_summary$sd, .Machine$double.eps) * prior_sd_inflation_covariance,
-      nrow = stan_input$C, byrow = FALSE
-    )
+    prior_ltriV_norm_mean = matrix(ltri_V_summary$mean, nrow = stan_input$C, byrow = FALSE)
   )
 }
 

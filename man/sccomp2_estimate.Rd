@@ -15,9 +15,6 @@ sccomp2_estimate(
   cores = parallel::detectCores(),
   inference_method = "hmc",
   two_step = TRUE,
-  prior_sd_inflation_scale = 2,
-  prior_sd_inflation_composition = 2,
-  prior_sd_inflation_covariance = 2,
   pad = 0.5,
   enable_loo = FALSE,
   enable_gof = FALSE,
@@ -61,22 +58,9 @@ proportions). Counts preferred.}
 \code{"variational"}. LNM count fits typically need \code{"hmc"}.}
 
 \item{two_step}{Logical. If \code{TRUE} (default) and \code{abundance}
-is counts, run proportion warm-start then count fit.}
-
-\item{prior_sd_inflation_scale}{Positive scalar multiplied into
-warm-start variability / scale (A / \code{alpha_shift}) prior SDs
-(\code{prior_scale_norm_sd}). Default \code{2}.}
-
-\item{prior_sd_inflation_composition}{Positive scalar multiplied into
-warm-start composition (B / \code{beta}) prior SDs
-(\code{prior_mean_norm_sd}). Default \code{2}. Values \code{> 1}
-loosen the count-step prior while keeping proportion posterior
-means as centres.}
-
-\item{prior_sd_inflation_covariance}{Positive scalar multiplied into
-warm-start covariance (C) prior SDs
-(\code{prior_diagV_norm_sd} and \code{prior_ltriV_norm_sd}). Default
-\code{2}. Same role as composition inflation for the VCoV axis.}
+is counts, run proportion warm-start then count fit. Only prior
+means are informed by the proportion posterior; prior SDs keep
+user / default weakly informative values.}
 
 \item{pad}{Numeric pad added to counts before normalising for the
 proportion warm-start (default \code{0.5}).}
@@ -108,7 +92,10 @@ choose based on unique C-design rows vs \code{N / cores}.}
 \item{cleanup_draw_files}{Logical; delete draw CSVs after fitting.}
 
 \item{prior}{Optional named list overriding default / warm-start
-priors (\code{prior_*_norm_mean/sd} fields). Usually left \code{NULL}.}
+priors (\code{prior_*_norm_mean/sd} fields) and optional Student-t
+toggles. Two-step warm-start only overwrites \code{prior_*_norm_mean};
+any \code{prior_*_norm_sd} supplied here (or the weakly informative
+defaults) are kept for the count step. Usually left \code{NULL}.}
 
 \item{...}{Passed to \code{cmdstanr} sample / VI helpers.}
 }
@@ -132,12 +119,11 @@ axes:
 
 For count data, the default \strong{two-step} strategy (from the LNM
 prototyping pipeline) first fits padded proportions, then uses the
-posterior summaries as priors for the count (Laplace-marginal) fit.
-Proportion posterior means are kept as prior centres; prior SDs for
-variability scale (A), composition (B), and covariance (C) are
-multiplied by inflation coefficients (default \code{2}) so the
-warm-start is less restrictive. RDS/qs2 persistence of fits is
-intentionally omitted.
+proportion posterior \emph{means} as prior centres for the count
+(Laplace-marginal) fit. Prior \emph{standard deviations} are never
+taken from that posterior: they stay at the user's \code{prior}
+overrides or the weakly informative defaults (SD = 3). RDS/qs2
+persistence of fits is intentionally omitted.
 }
 \examples{
 print("cmdstanr is needed to run this example.")
