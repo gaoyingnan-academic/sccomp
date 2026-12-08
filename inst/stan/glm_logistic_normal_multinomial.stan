@@ -53,7 +53,7 @@ data{
   //   [4] C offdiag (log-VCoV) — offdiag_tV_raw
   //   [5] RE factor-SD residual — beta_random_sigma_raw(_2) only.
   //       beta_random_raw(_2) stays std_normal (non-centred MVN via Cholesky);
-  //       beta_random_sigma_mu/sigma and zero_beta_random stay std_normal;
+  //       beta_random_sigma_mu/sigma stay std_normal;
   //       LKJ corr factors unchanged.
   array[5] int<lower=0, upper=1> use_student_t;
   // Degrees of freedom per slot when use_student_t[k] == 1 (unused otherwise).
@@ -171,9 +171,6 @@ parameters{
 
   array[(M-1) * (ncol_XBR[2]>0)] vector[how_many_factors_in_XBR[2]] beta_random_sigma_raw_2;
   array[(M-1) * (ncol_XBR[2]>0)] cholesky_factor_corr[how_many_factors_in_XBR[2] * (ncol_XBR[2]>0)] sigma_correlation_factor_B_2;
-
-  // If I have just one group
-  array[ncol_XBR[1]>0] real zero_beta_random;
 }
 
 transformed parameters{
@@ -344,7 +341,6 @@ model{
 
     beta_random_sigma_mu ~ std_normal();
     beta_random_sigma_sigma ~ std_normal();
-    zero_beta_random ~ std_normal();
   }
   if(ncol_XBR[2]>0){
     for(k in 1:(M-1)) beta_random_raw_2[,k] ~ std_normal();

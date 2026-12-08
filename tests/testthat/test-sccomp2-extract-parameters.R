@@ -187,7 +187,6 @@ make_synthetic_lnm_draws <- function(n_iter = 3L,
       }
       tr$beta_random_sigma_mu <- rnorm(2L)
       tr$beta_random_sigma_sigma <- abs(rnorm(2L)) + 0.2
-      tr$zero_beta_random <- rnorm(1L)
       tr$beta_random_raw <- lapply(seq_len(ncol_XBR[1L]), function(i) rnorm(D))
       tr$beta_random_sigma_raw <- lapply(seq_len(D), function(k) rnorm(F1))
       tr$beta_random_sigma <- lapply(seq_len(D), function(k) {
@@ -282,7 +281,6 @@ make_synthetic_lnm_draws <- function(n_iter = 3L,
     if (include_raw) {
       add_arr_vec("beta_random_raw", lapply(truth, `[[`, "beta_random_raw"))
       add_arr_vec("beta_random_sigma_raw", lapply(truth, `[[`, "beta_random_sigma_raw"))
-      add_vec("zero_beta_random", lapply(truth, `[[`, "zero_beta_random"))
     }
     add_vec("beta_random_sigma_mu", lapply(truth, `[[`, "beta_random_sigma_mu"))
     add_vec("beta_random_sigma_sigma", lapply(truth, `[[`, "beta_random_sigma_sigma"))
@@ -557,8 +555,9 @@ test_that("sccomp2_extract_parameters handles 0, 1, and 2 composition random eff
     "alpha_shift_raw", "beta_raw", "diag_tV_raw", "diag_tV_raw_scaled",
     "diag_tV", "offdiag_tV_raw", "offdiag_tV",
     "beta_random_raw", "beta_random_raw_2",
-    "beta_random_sigma_raw", "beta_random_sigma_raw_2", "zero_beta_random"
+    "beta_random_sigma_raw", "beta_random_sigma_raw_2"
   ) %in% names(res2_raw[[1L]])))
+  expect_false("zero_beta_random" %in% names(res2_raw[[1L]]))
   # Still excludes design-applied quantities
   expect_false(any(c("Xalpha_shift", "Xbeta", "XtV", "XBRbeta", "XBRbeta2") %in% names(res2_raw[[1L]])))
 })

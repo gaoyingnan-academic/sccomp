@@ -164,9 +164,6 @@ parameters{
 
   array[(M-1) * (ncol_XBR[2]>0)] vector[how_many_factors_in_XBR[2]] beta_random_sigma_raw_2;
   array[(M-1) * (ncol_XBR[2]>0)] cholesky_factor_corr[how_many_factors_in_XBR[2] * (ncol_XBR[2]>0)] sigma_correlation_factor_B_2;
-
-  // If I have just one group
-  array[ncol_XBR[1]>0] real zero_beta_random;
 }
 
 transformed parameters{

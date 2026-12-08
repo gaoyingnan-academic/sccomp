@@ -20,7 +20,7 @@ If \code{TRUE}, also include any present raw/intermediate design-free Stan
 parameters (\code{alpha_shift_raw}, \code{beta_raw}, \code{diag_tV_raw},
 \code{diag_tV_raw_scaled}, \code{diag_tV}, \code{offdiag_tV_raw}, \code{offdiag_tV},
 \code{beta_random_raw}, \code{beta_random_raw_2}, \code{beta_random_sigma_raw},
-\code{beta_random_sigma_raw_2}, \code{zero_beta_random}).}
+\code{beta_random_sigma_raw_2}).}
 }
 \value{
 A list of length \code{n_draws} where each element is a named list of

@@ -57,7 +57,7 @@
 #'   parameters (`alpha_shift_raw`, `beta_raw`, `diag_tV_raw`,
 #'   `diag_tV_raw_scaled`, `diag_tV`, `offdiag_tV_raw`, `offdiag_tV`,
 #'   `beta_random_raw`, `beta_random_raw_2`, `beta_random_sigma_raw`,
-#'   `beta_random_sigma_raw_2`, `zero_beta_random`).
+#'   `beta_random_sigma_raw_2`).
 #'
 #' @return A list of length `n_draws` where each element is a named list of
 #'   design-free LNM parameters for that draw. The outer list carries a
@@ -736,8 +736,7 @@ sccomp2_lnm_parameter_spec <- function(include_raw = FALSE) {
     beta_random_raw = "array_vector",
     beta_random_raw_2 = "array_vector",
     beta_random_sigma_raw = "array_vector",
-    beta_random_sigma_raw_2 = "array_vector",
-    zero_beta_random = "vector"
+    beta_random_sigma_raw_2 = "array_vector"
   )
   c(core, raw)
 }
@@ -769,8 +768,7 @@ sccomp2_lnm_parameter_spec <- function(include_raw = FALSE) {
     "beta_random_raw",
     "beta_random_raw_2",
     "beta_random_sigma_raw",
-    "beta_random_sigma_raw_2",
-    "zero_beta_random"
+    "beta_random_sigma_raw_2"
   )
   active <- c(present_plans, if (isTRUE(has_tv)) "tV")
   canonical[canonical %in% active]
