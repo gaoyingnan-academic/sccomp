@@ -450,16 +450,19 @@ sccomp_bb_generate_quantities <- function(.data = NULL,
 
 #' Logistic-normal multinomial generated quantities via pseudo-chains
 #'
-#' LNM counterpart to [sccomp_bb_generate_quantities()]. Loads
-#' \code{glm_logistic_normal_multinomial_generated_quantities} (companion
-#' program with empty \code{model{}} and LOO/GOF GQ) and runs standalone
-#' generated quantities on draws from [sccomp2_estimate()].
+#' Central LNM GQ runner (counterpart to [sccomp_bb_generate_quantities()]).
+#' Loads \code{glm_logistic_normal_multinomial_generated_quantities}
+#' (companion program with empty \code{model{}} and LOO/GOF GQ) and runs
+#' standalone generated quantities on draws from [sccomp2_estimate()].
+#' Consumed by [sccomp2_replicate()] for posterior predictive replicates.
 #'
 #' The LNM GQ program shares the fit model's data block (unique-row
 #' \code{XA}/\code{XB}/\code{XC}, \code{Xn_to_XQ}, composition RE, no
 #' BB-style \code{X_which} / exposure override; counts use \code{ysum}).
+#' Returns a remapped \code{draws_df} only (pseudo-chains only when
+#' \code{cores > n_chains}).
 #'
-#' @param .data A \code{sccomp_tbl} from [sccomp2_estimate()].
+#' @param .data A \code{sccomp2_tbl} from [sccomp2_estimate()].
 #' @param data Stan data list; default \code{attr(.data, "model_input")}
 #'   with bookkeeping fields stripped.
 #' @param fitted_params Optional draws override; default
@@ -470,6 +473,7 @@ sccomp_bb_generate_quantities <- function(.data = NULL,
 #'   See [sccomp_generate_quantities_pseudochains()].
 #' @param ... Passed to [sccomp_generate_quantities_pseudochains()].
 #' @return See [sccomp_generate_quantities_pseudochains()].
+#' @seealso [sccomp2_replicate()]
 #' @keywords internal
 #' @noRd
 sccomp2_generate_quantities <- function(.data = NULL,
