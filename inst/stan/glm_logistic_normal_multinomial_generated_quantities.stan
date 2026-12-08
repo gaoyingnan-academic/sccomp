@@ -164,9 +164,6 @@ parameters{
 
   array[(M-1) * (ncol_XBR[2]>0)] vector[how_many_factors_in_XBR[2]] beta_random_sigma_raw_2;
   array[(M-1) * (ncol_XBR[2]>0)] cholesky_factor_corr[how_many_factors_in_XBR[2] * (ncol_XBR[2]>0)] sigma_correlation_factor_B_2;
-
-  // If I have just one group
-  array[ncol_XBR[1]>0] real zero_beta_random;
 }
 
 transformed parameters{
@@ -193,11 +190,6 @@ transformed parameters{
       );
   }
 
-  // apply designs for parameters
-  vector[Ar] Xalpha_shift = XA*alpha_shift;
-  matrix[Br, M-1] Xbeta = XB*beta;
-  matrix[Cr, (M-1)*(M-1)] XtV = XC*tV;
-
   // Non-centered SD of random effects (per ILR coordinate)
   array[(M-1) * (ncol_XBR[1]>0)] vector[how_many_factors_in_XBR[1]] beta_random_sigma;
   if(ncol_XBR[1]>0) for(k in 1:(M-1)) beta_random_sigma[k] = beta_random_sigma_mu[1] + beta_random_sigma_sigma[1] * beta_random_sigma_raw[k];
@@ -207,11 +199,10 @@ transformed parameters{
   if(ncol_XBR[2]>0) for(k in 1:(M-1)) beta_random_sigma_2[k] = beta_random_sigma_mu[2] + beta_random_sigma_sigma[2] * beta_random_sigma_raw_2[k];
   if(ncol_XBR[2]>0) for(k in 1:(M-1)) beta_random_sigma_2[k] = exp(beta_random_sigma_2[k]/3.0);
 
+  // Design-free RE coefficients (needed in draws); design-applied XBRbeta*
+  // are GQ locals so they are not written to CmdStan CSV.
   matrix[ncol_XBR[1], M-1] beta_random;
   matrix[ncol_XBR[2], M-1] beta_random_2;
-  // Unique-row RE contributions (looked up via Xn_to_XQ[,4]/[,5])
-  matrix[BRr, M-1] XBRbeta;
-  matrix[BRr2, M-1] XBRbeta2;
 
   if(ncol_XBR[1]>0){
     beta_random =
@@ -226,7 +217,6 @@ transformed parameters{
         beta_random_sigma,
         sigma_correlation_factor_B
       );
-    XBRbeta = XBR * beta_random;
   }
 
   if(ncol_XBR[2]>0){
@@ -242,7 +232,6 @@ transformed parameters{
         beta_random_sigma_2,
         sigma_correlation_factor_B_2
       );
-    XBRbeta2 = XBR2 * beta_random_2;
   }
 }
 
@@ -264,6 +253,17 @@ generated quantities {
   vector[N * enable_loo * use_data] log_lik;
   
   {
+    // Design-applied intermediates: local GQ chunk so CmdStan does not
+    // save them. Matches sampler model{} locals; R applies designs via
+    // sccomp2_apply_design() on design-free draws.
+    vector[Ar] Xalpha_shift = XA * alpha_shift;
+    matrix[Br, M-1] Xbeta = XB * beta;
+    matrix[Cr, (M-1)*(M-1)] XtV = XC * tV;
+    matrix[BRr, M-1] XBRbeta;
+    matrix[BRr2, M-1] XBRbeta2;
+    if(ncol_XBR[1]>0) XBRbeta = XBR * beta_random;
+    if(ncol_XBR[2]>0) XBRbeta2 = XBR2 * beta_random_2;
+
     // Recalculate Cholesky factor corresponding to log VCoV as local variable
     array[Cr] matrix[M-1,M-1] XLv_taylor;
     array[Cr] matrix[M-1,M-1] XLv_pade;

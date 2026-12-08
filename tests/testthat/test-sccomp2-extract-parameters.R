@@ -57,7 +57,10 @@ stan_get_random_effect_matrix_ref <- function(M_ilr,
   re_out
 }
 
-# Build a synthetic multi-chain draws data.frame matching glm_logistic_normal_multinomial.stan
+# Build a synthetic multi-chain draws data.frame matching design-free LNM draws.
+# Design-applied X* (Xalpha_shift, Xbeta, XtV, XBRbeta*) are Stan model/GQ
+# locals (not CmdStan CSV); include_design_applied only injects them into the
+# synthetic frame to assert extract_parameters still filters them out.
 make_synthetic_lnm_draws <- function(n_iter = 3L,
                                      n_chains = 2L,
                                      A = 2L,
@@ -187,7 +190,6 @@ make_synthetic_lnm_draws <- function(n_iter = 3L,
       }
       tr$beta_random_sigma_mu <- rnorm(2L)
       tr$beta_random_sigma_sigma <- abs(rnorm(2L)) + 0.2
-      tr$zero_beta_random <- rnorm(1L)
       tr$beta_random_raw <- lapply(seq_len(ncol_XBR[1L]), function(i) rnorm(D))
       tr$beta_random_sigma_raw <- lapply(seq_len(D), function(k) rnorm(F1))
       tr$beta_random_sigma <- lapply(seq_len(D), function(k) {
@@ -282,7 +284,6 @@ make_synthetic_lnm_draws <- function(n_iter = 3L,
     if (include_raw) {
       add_arr_vec("beta_random_raw", lapply(truth, `[[`, "beta_random_raw"))
       add_arr_vec("beta_random_sigma_raw", lapply(truth, `[[`, "beta_random_sigma_raw"))
-      add_vec("zero_beta_random", lapply(truth, `[[`, "zero_beta_random"))
     }
     add_vec("beta_random_sigma_mu", lapply(truth, `[[`, "beta_random_sigma_mu"))
     add_vec("beta_random_sigma_sigma", lapply(truth, `[[`, "beta_random_sigma_sigma"))
@@ -499,7 +500,7 @@ test_that("sccomp2_extract_parameters handles 0, 1, and 2 composition random eff
   res0 <- sccomp2_extract_parameters(syn0$draws_df)
   expect_length(res0, 6L)
   expect_identical(names(res0[[1L]]), c("alpha_shift", "beta", "tV"))
-  # Design-applied & diagnostics excluded
+  # Design-applied (Stan model/GQ locals; not CSV) & diagnostics excluded
   for (forbidden in c("Xalpha_shift", "Xbeta", "XtV", "XBRbeta", "XBRbeta2", "lp__", ".chain", ".iteration", ".draw")) {
     expect_false(forbidden %in% names(res0[[1L]]))
   }
@@ -557,8 +558,9 @@ test_that("sccomp2_extract_parameters handles 0, 1, and 2 composition random eff
     "alpha_shift_raw", "beta_raw", "diag_tV_raw", "diag_tV_raw_scaled",
     "diag_tV", "offdiag_tV_raw", "offdiag_tV",
     "beta_random_raw", "beta_random_raw_2",
-    "beta_random_sigma_raw", "beta_random_sigma_raw_2", "zero_beta_random"
+    "beta_random_sigma_raw", "beta_random_sigma_raw_2"
   ) %in% names(res2_raw[[1L]])))
+  expect_false("zero_beta_random" %in% names(res2_raw[[1L]]))
   # Still excludes design-applied quantities
   expect_false(any(c("Xalpha_shift", "Xbeta", "XtV", "XBRbeta", "XBRbeta2") %in% names(res2_raw[[1L]])))
 })
@@ -649,7 +651,8 @@ test_that("sccomp2_extract_parameters preserves custom draw ordering in draws_df
 })
 
 # ---------------------------------------------------------------------------
-# 5. Applying design matrices in R reproduces Stan design-applied quantities
+# 5. Applying design matrices in R reproduces Stan design-applied locals
+#     (X* are model/GQ locals, not CmdStan CSV columns)
 # ---------------------------------------------------------------------------
 
 test_that("applying design matrices in R to extracted parameters reproduces Stan quantities exactly", {
