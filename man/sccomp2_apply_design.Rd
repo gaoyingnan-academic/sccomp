@@ -61,6 +61,12 @@ supplied.
 semi-definite \verb{M x M} CLR covariance matrices (row and column sums
 equal to 0 for any zero-column-sum basis). Present when \code{XC} is
 supplied.
+\item \code{log_vcov_lower}: list of length \code{N} of numeric vectors of length
+\code{D * (D + 1) / 2} packing each design-applied ILR log-VCoV
+\verb{\\log V_n} as main diagonal followed by lower off-diagonals in Stan's
+subdiagonal order (same order as \code{diag_tV} / \code{offdiag_tV} packing;
+reverse of \code{\link[=sccomp2_sym_matrix_from_vectors]{sccomp2_sym_matrix_from_vectors()}}). Present when \code{XC} is
+supplied (same condition as \code{Sigma_clr}).
 }
 }
 \description{
@@ -99,6 +105,13 @@ Cholesky factor in Stan (\code{exp(Xalpha_shift[n]) * XLv}).
 When \code{XC} is supplied without \code{XA}, \eqn{s_n = 1} (no variability
 scaling) is used, returning the normalized (determinant-1 in ILR)
 covariance structure in CLR space.
+\item Design-applied log-VCoV packing (when \code{XC} is supplied): each
+symmetric \eqn{\log V_n} is also packed into a numeric vector of length
+\eqn{D(D+1)/2} as main diagonal followed by lower off-diagonals in the
+exact subdiagonal order of Stan's \code{sym_matrix_from_vectors()}
+(\code{inst/stan/matrix_exponential_and_logarithm.stan}), i.e. the reverse of
+reconstruction used by \code{\link[=sccomp2_extract_parameters]{sccomp2_extract_parameters()}}. This packing does
+not include variability scaling (\code{alpha_shift} / \code{XA}).
 }
 
 Identical rows of \code{XC} (and identical \verb{(XA, XC)} pairs) are deduplicated
