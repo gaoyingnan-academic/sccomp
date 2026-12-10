@@ -328,12 +328,12 @@ sccomp_result =
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 2.124 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 2.154 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 2.133 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 2.173 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
 ### Visualization and Summary Plots
@@ -379,17 +379,17 @@ sccomp_result |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.523 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 0.537 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.532 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 0.529 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.104 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
@@ -420,7 +420,7 @@ sccomp_result |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.104 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
@@ -445,7 +445,7 @@ sccomp_result |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.104 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
@@ -606,7 +606,7 @@ res |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.903 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 0.916 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Warning: `position_jitterdodge()` requires non-overlapping x intervals.
@@ -892,7 +892,7 @@ res |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.083 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 0.088 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## # A tibble: 30 × 2
@@ -1081,7 +1081,7 @@ plots = res |> sccomp_test() |> plot()
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.09 seconds (Generated Quantities) 
+    ## Chain 1  Elapsed Time: 0.089 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
@@ -1214,7 +1214,7 @@ sessionInfo()
     ## other attached packages:
     ##  [1] bayesplot_1.17.0.9000 posterior_1.8.1       cmdstanr_0.9.0       
     ##  [4] loo_2.10.1.9000       tidyr_1.3.2           forcats_1.0.1        
-    ##  [7] ggplot2_4.0.5         sccomp_2.5.6          instantiate_0.2.4    
+    ##  [7] ggplot2_4.0.5         sccomp_2.5.7          instantiate_0.2.4    
     ## [10] dplyr_1.2.1          
     ## 
     ## loaded via a namespace (and not attached):
