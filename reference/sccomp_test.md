@@ -9,7 +9,7 @@ sccomp_test(
   .data,
   contrasts = NULL,
   percent_false_positive = 5,
-  test_composition_above_logit_fold_change = 0.1,
+  test_composition_above_CLR_fold_change = 0.1,
   pass_fit = TRUE
 )
 ```
@@ -31,14 +31,14 @@ sccomp_test(
   A real between 0 and 100 non included. This used to identify outliers
   with a specific false positive rate.
 
-- test_composition_above_logit_fold_change:
+- test_composition_above_CLR_fold_change:
 
   A positive integer. It is the effect threshold used for the hypothesis
   test. A value of 0.2 correspond to a change in cell proportion of 10%
   for a cell type with baseline proportion of 50%. That is, a cell type
   goes from 45% to 50%. When the baseline proportion is closer to 0 or 1
-  this effect thrshold has consistent value in the logit uncontrained
-  scale.
+  this effect thrshold has consistent value in the centered log-ratio
+  uncontrained scale.
 
 - pass_fit:
 
@@ -68,7 +68,7 @@ A tibble (`tbl`), with the following columns:
   composition (c) parameter.
 
 - c_pH0 - Probability of the c_effect being smaller or bigger than the
-  `test_composition_above_logit_fold_change` argument.
+  `test_composition_above_CLR_fold_change` argument.
 
 - c_FDR - False-discovery rate of the null hypothesis (no difference)
   for a composition (c).
@@ -111,6 +111,7 @@ https://doi.org/10.1073/pnas.2203828120 (2023).
 ## Examples
 
 ``` r
+
 print("cmdstanr is needed to run this example.")
 #> [1] "cmdstanr is needed to run this example."
 # Note: Before running the example, ensure that the 'cmdstanr' package is installed:
@@ -129,212 +130,214 @@ print("cmdstanr is needed to run this example.")
   }
 #> sccomp says: count column is an integer. The sum-constrained beta binomial model will be used
 #> sccomp says: estimation
-#> sccomp says: the composition design matrix has columns: typebenign, typecancer
-#> sccomp says: the variability design matrix has columns: (Intercept)
+#> sccomp says: model design matrices
+#>   composition X: 2 parameters: typebenign, typecancer
+#>   variability Xa: 1 parameter: (Intercept)
+#>   random effects: none
 #> Loading model from cache...
-#> Path [1] :Initial log joint density = -481303.530436 
+#> Path [1] :Initial log joint density = -481192.007316 
 #> Path [1] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              45      -4.788e+05      9.809e-03   1.883e-01    1.000e+00  1.000e+00      2291 -3.711e+03 -3.718e+03                   
-#> Path [1] :Best Iter: [43] ELBO (-3710.710309) evaluations: (2291) 
-#> Path [2] :Initial log joint density = -481566.115092 
+#>              51      -4.787e+05      1.251e-02   3.371e-01    1.000e+00  1.000e+00      2806 -3.720e+03 -3.721e+03                   
+#> Path [1] :Best Iter: [46] ELBO (-3720.243301) evaluations: (2806) 
+#> Path [2] :Initial log joint density = -483081.806353 
 #> Path [2] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              49      -4.788e+05      8.739e-03   2.117e-01    1.000e+00  1.000e+00      2609 -3.711e+03 -3.713e+03                   
-#> Path [2] :Best Iter: [47] ELBO (-3711.234545) evaluations: (2609) 
-#> Path [3] :Initial log joint density = -481544.454138 
+#>              58      -4.787e+05      1.893e-02   2.442e-01    1.000e+00  1.000e+00      3522 -3.717e+03 -3.718e+03                   
+#> Path [2] :Best Iter: [56] ELBO (-3716.642063) evaluations: (3522) 
+#> Path [3] :Initial log joint density = -481754.959887 
 #> Path [3] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              44      -4.788e+05      1.124e-02   2.488e-01    1.000e+00  1.000e+00      2261 -3.712e+03 -3.713e+03                   
-#> Path [3] :Best Iter: [42] ELBO (-3712.276695) evaluations: (2261) 
-#> Path [4] :Initial log joint density = -481545.658552 
+#>              67      -4.787e+05      1.272e-02   2.771e-01    5.075e-01  1.000e+00      4233 -3.719e+03 -3.720e+03                   
+#> Path [3] :Best Iter: [64] ELBO (-3718.916594) evaluations: (4233) 
+#> Path [4] :Initial log joint density = -485707.511888 
 #> Path [4] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              53      -4.788e+05      1.241e-02   1.763e-01    1.000e+00  1.000e+00      2845 -3.710e+03 -3.713e+03                   
-#> Path [4] :Best Iter: [51] ELBO (-3710.395538) evaluations: (2845) 
-#> Path [5] :Initial log joint density = -481673.297594 
+#>              50      -4.787e+05      1.323e-02   2.382e-01    1.000e+00  1.000e+00      3041 -3.722e+03 -3.722e+03                   
+#> Path [4] :Best Iter: [50] ELBO (-3721.993902) evaluations: (3041) 
+#> Path [5] :Initial log joint density = -481436.813805 
 #> Path [5] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              51      -4.788e+05      1.038e-02   1.998e-01    1.000e+00  1.000e+00      2776 -3.709e+03 -3.712e+03                   
-#> Path [5] :Best Iter: [39] ELBO (-3708.971079) evaluations: (2776) 
-#> Path [6] :Initial log joint density = -481504.442156 
+#>              53      -4.787e+05      7.396e-03   1.902e-01    8.538e-01  8.538e-01      3019 -3.722e+03 -3.722e+03                   
+#> Path [5] :Best Iter: [52] ELBO (-3721.590235) evaluations: (3019) 
+#> Path [6] :Initial log joint density = -481477.658430 
 #> Path [6] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              46      -4.788e+05      9.437e-03   1.768e-01    9.215e-01  9.215e-01      2410 -3.710e+03 -3.713e+03                   
-#> Path [6] :Best Iter: [38] ELBO (-3710.120462) evaluations: (2410) 
-#> Path [7] :Initial log joint density = -482389.462721 
+#>              65      -4.787e+05      1.340e-02   1.991e-01    1.000e+00  1.000e+00      4203 -3.718e+03 -3.717e+03                   
+#> Path [6] :Best Iter: [65] ELBO (-3716.515899) evaluations: (4203) 
+#> Path [7] :Initial log joint density = -481346.081258 
 #> Path [7] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              48      -4.788e+05      1.546e-02   2.710e-01    9.756e-01  9.756e-01      2564 -3.712e+03 -3.715e+03                   
-#> Path [7] :Best Iter: [45] ELBO (-3711.701259) evaluations: (2564) 
-#> Path [8] :Initial log joint density = -482679.552962 
+#>              67      -4.787e+05      2.844e-02   9.030e-02    7.636e-01  7.636e-01      4238 -3.718e+03 -3.718e+03                   
+#> Path [7] :Best Iter: [67] ELBO (-3718.359641) evaluations: (4238) 
+#> Path [8] :Initial log joint density = -481339.966611 
 #> Path [8] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              50      -4.788e+05      1.620e-02   2.303e-01    1.000e+00  1.000e+00      2747 -3.712e+03 -3.731e+03                   
-#> Path [8] :Best Iter: [44] ELBO (-3712.026057) evaluations: (2747) 
-#> Path [9] :Initial log joint density = -481192.480635 
+#>              71      -4.787e+05      1.001e-02   2.063e-01    1.000e+00  1.000e+00      4670 -3.717e+03 -3.718e+03                   
+#> Path [8] :Best Iter: [68] ELBO (-3716.805618) evaluations: (4670) 
+#> Path [9] :Initial log joint density = -481372.589730 
 #> Path [9] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              47      -4.788e+05      1.187e-02   2.548e-01    1.000e+00  1.000e+00      2574 -3.709e+03 -3.711e+03                   
-#> Path [9] :Best Iter: [37] ELBO (-3708.716667) evaluations: (2574) 
-#> Path [10] :Initial log joint density = -481547.872009 
+#>              54      -4.787e+05      1.513e-02   1.712e-01    1.000e+00  1.000e+00      3098 -3.721e+03 -3.722e+03                   
+#> Path [9] :Best Iter: [52] ELBO (-3720.765272) evaluations: (3098) 
+#> Path [10] :Initial log joint density = -481510.881740 
 #> Path [10] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              45      -4.788e+05      8.353e-03   2.079e-01    1.000e+00  1.000e+00      2309 -3.709e+03 -3.712e+03                   
-#> Path [10] :Best Iter: [39] ELBO (-3708.868858) evaluations: (2309) 
-#> Path [11] :Initial log joint density = -481762.886737 
+#>              67      -4.787e+05      1.342e-02   2.305e-01    6.224e-01  6.224e-01      4348 -3.717e+03 -3.717e+03                   
+#> Path [10] :Best Iter: [65] ELBO (-3717.138432) evaluations: (4348) 
+#> Path [11] :Initial log joint density = -481170.269856 
 #> Path [11] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              50      -4.788e+05      1.092e-02   1.548e-01    1.000e+00  1.000e+00      2753 -3.710e+03 -3.715e+03                   
-#> Path [11] :Best Iter: [48] ELBO (-3710.259701) evaluations: (2753) 
-#> Path [12] :Initial log joint density = -481640.004775 
+#>              54      -4.787e+05      1.061e-02   1.461e-01    1.000e+00  1.000e+00      3088 -3.721e+03 -3.722e+03                   
+#> Path [11] :Best Iter: [49] ELBO (-3720.771576) evaluations: (3088) 
+#> Path [12] :Initial log joint density = -482675.183762 
 #> Path [12] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              51      -4.788e+05      1.119e-02   2.287e-01    1.000e+00  1.000e+00      2699 -3.711e+03 -3.712e+03                   
-#> Path [12] :Best Iter: [50] ELBO (-3711.338625) evaluations: (2699) 
-#> Path [13] :Initial log joint density = -481265.547735 
+#>              58      -4.787e+05      1.370e-02   2.278e-01    1.000e+00  1.000e+00      3549 -3.718e+03 -3.718e+03                   
+#> Path [12] :Best Iter: [57] ELBO (-3718.060634) evaluations: (3549) 
+#> Path [13] :Initial log joint density = -481076.469160 
 #> Path [13] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              49      -4.788e+05      6.454e-03   1.731e-01    1.000e+00  1.000e+00      2545 -3.712e+03 -3.715e+03                   
-#> Path [13] :Best Iter: [43] ELBO (-3712.212144) evaluations: (2545) 
-#> Path [14] :Initial log joint density = -483259.060751 
+#>              55      -4.787e+05      1.135e-02   7.725e-02    1.000e+00  1.000e+00      3238 -3.720e+03 -3.717e+03                   
+#> Path [13] :Best Iter: [55] ELBO (-3717.484489) evaluations: (3238) 
+#> Path [14] :Initial log joint density = -481583.087341 
 #> Path [14] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              45      -4.788e+05      5.792e-03   1.423e-01    7.922e-01  7.922e-01      2374 -3.710e+03 -3.718e+03                   
-#> Path [14] :Best Iter: [44] ELBO (-3709.788362) evaluations: (2374) 
-#> Path [15] :Initial log joint density = -481336.208675 
+#>              67      -4.787e+05      1.801e-02   1.873e-01    1.000e+00  1.000e+00      4189 -3.717e+03 -3.718e+03                   
+#> Path [14] :Best Iter: [65] ELBO (-3717.250575) evaluations: (4189) 
+#> Path [15] :Initial log joint density = -484186.531922 
 #> Path [15] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              47      -4.788e+05      6.643e-03   1.970e-01    8.887e-01  8.887e-01      2398 -3.711e+03 -3.714e+03                   
-#> Path [15] :Best Iter: [33] ELBO (-3710.600606) evaluations: (2398) 
-#> Path [16] :Initial log joint density = -481405.505811 
+#>              50      -4.787e+05      1.452e-02   2.406e-01    8.900e-01  8.900e-01      3121 -3.721e+03 -3.722e+03                   
+#> Path [15] :Best Iter: [46] ELBO (-3720.724554) evaluations: (3121) 
+#> Path [16] :Initial log joint density = -481314.398292 
 #> Path [16] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              48      -4.788e+05      5.336e-03   1.979e-01    8.991e-01  8.991e-01      2608 -3.712e+03 -3.717e+03                   
-#> Path [16] :Best Iter: [30] ELBO (-3712.277035) evaluations: (2608) 
-#> Path [17] :Initial log joint density = -482076.645066 
+#>              52      -4.787e+05      7.695e-03   1.980e-01    7.946e-01  7.946e-01      2932 -3.721e+03 -3.721e+03                   
+#> Path [16] :Best Iter: [52] ELBO (-3720.651560) evaluations: (2932) 
+#> Path [17] :Initial log joint density = -481379.490367 
 #> Path [17] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              49      -4.788e+05      8.471e-03   1.924e-01    1.000e+00  1.000e+00      2619 -3.710e+03 -3.717e+03                   
-#> Path [17] :Best Iter: [39] ELBO (-3709.682892) evaluations: (2619) 
-#> Path [18] :Initial log joint density = -482205.594986 
+#>              57      -4.787e+05      9.294e-03   1.062e-01    1.000e+00  1.000e+00      3367 -3.718e+03 -3.717e+03                   
+#> Path [17] :Best Iter: [57] ELBO (-3717.492590) evaluations: (3367) 
+#> Path [18] :Initial log joint density = -481167.187481 
 #> Path [18] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              50      -4.788e+05      1.852e-02   3.489e-01    1.000e+00  1.000e+00      2750 -3.711e+03 -3.711e+03                   
-#> Path [18] :Best Iter: [35] ELBO (-3710.620356) evaluations: (2750) 
-#> Path [19] :Initial log joint density = -483911.134038 
+#>              66      -4.787e+05      1.526e-02   1.726e-01    1.000e+00  1.000e+00      4120 -3.717e+03 -3.718e+03                   
+#> Path [18] :Best Iter: [65] ELBO (-3716.905804) evaluations: (4120) 
+#> Path [19] :Initial log joint density = -481458.968105 
 #> Path [19] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              51      -4.788e+05      8.399e-03   1.998e-01    4.277e-01  1.000e+00      2789 -3.711e+03 -3.715e+03                   
-#> Path [19] :Best Iter: [42] ELBO (-3711.120869) evaluations: (2789) 
-#> Path [20] :Initial log joint density = -481497.229873 
+#>              57      -4.787e+05      3.860e-03   2.115e-01    3.809e-01  3.809e-01      3465 -3.719e+03 -3.718e+03                   
+#> Path [19] :Best Iter: [57] ELBO (-3717.699507) evaluations: (3465) 
+#> Path [20] :Initial log joint density = -486845.690434 
 #> Path [20] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              53      -4.788e+05      2.799e-03   2.544e-01    5.401e-01  5.401e-01      2892 -3.709e+03 -3.714e+03                   
-#> Path [20] :Best Iter: [43] ELBO (-3708.644446) evaluations: (2892) 
-#> Path [21] :Initial log joint density = -481563.395372 
+#>              55      -4.787e+05      8.501e-03   1.259e-01    4.699e-01  1.000e+00      3446 -3.721e+03 -3.720e+03                   
+#> Path [20] :Best Iter: [55] ELBO (-3719.658992) evaluations: (3446) 
+#> Path [21] :Initial log joint density = -481272.254415 
 #> Path [21] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              50      -4.788e+05      7.955e-03   2.008e-01    1.000e+00  1.000e+00      2584 -3.712e+03 -3.717e+03                   
-#> Path [21] :Best Iter: [36] ELBO (-3711.785068) evaluations: (2584) 
-#> Path [22] :Initial log joint density = -481687.013146 
+#>              50      -4.787e+05      2.208e-02   1.916e-01    1.000e+00  1.000e+00      2764 -3.720e+03 -3.721e+03                   
+#> Path [21] :Best Iter: [43] ELBO (-3719.802707) evaluations: (2764) 
+#> Path [22] :Initial log joint density = -481296.642409 
 #> Path [22] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              52      -4.788e+05      8.075e-03   1.645e-01    1.000e+00  1.000e+00      2825 -3.710e+03 -3.714e+03                   
-#> Path [22] :Best Iter: [44] ELBO (-3710.211144) evaluations: (2825) 
-#> Path [23] :Initial log joint density = -481903.871266 
+#>              54      -4.787e+05      1.044e-02   1.196e-01    1.000e+00  1.000e+00      3151 -3.718e+03 -3.719e+03                   
+#> Path [22] :Best Iter: [49] ELBO (-3717.867596) evaluations: (3151) 
+#> Path [23] :Initial log joint density = -485496.219010 
 #> Path [23] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              51      -4.788e+05      8.512e-03   1.868e-01    9.959e-01  9.959e-01      2710 -3.712e+03 -3.711e+03                   
-#> Path [23] :Best Iter: [51] ELBO (-3711.389995) evaluations: (2710) 
-#> Path [24] :Initial log joint density = -481281.586262 
+#>              58      -4.787e+05      4.539e-03   2.415e-01    3.882e-01  3.882e-01      3666 -3.720e+03 -3.719e+03                   
+#> Path [23] :Best Iter: [58] ELBO (-3718.666401) evaluations: (3666) 
+#> Path [24] :Initial log joint density = -482150.696941 
 #> Path [24] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              51      -4.788e+05      6.029e-03   1.988e-01    7.676e-01  7.676e-01      2736 -3.711e+03 -3.718e+03                   
-#> Path [24] :Best Iter: [38] ELBO (-3710.904851) evaluations: (2736) 
-#> Path [25] :Initial log joint density = -481854.442627 
+#>              57      -4.787e+05      1.733e-02   1.541e-01    1.000e+00  1.000e+00      3354 -3.720e+03 -3.722e+03                   
+#> Path [24] :Best Iter: [55] ELBO (-3720.284182) evaluations: (3354) 
+#> Path [25] :Initial log joint density = -481437.551302 
 #> Path [25] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              52      -4.788e+05      9.256e-03   2.291e-01    1.000e+00  1.000e+00      2893 -3.711e+03 -3.712e+03                   
-#> Path [25] :Best Iter: [46] ELBO (-3710.742305) evaluations: (2893) 
-#> Path [26] :Initial log joint density = -481790.495561 
+#>              54      -4.787e+05      1.194e-02   1.639e-01    1.000e+00  1.000e+00      3097 -3.720e+03 -3.724e+03                   
+#> Path [25] :Best Iter: [51] ELBO (-3719.713626) evaluations: (3097) 
+#> Path [26] :Initial log joint density = -481287.804258 
 #> Path [26] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              49      -4.788e+05      1.268e-02   2.476e-01    1.000e+00  1.000e+00      2674 -3.711e+03 -3.716e+03                   
-#> Path [26] :Best Iter: [46] ELBO (-3711.122310) evaluations: (2674) 
-#> Path [27] :Initial log joint density = -481393.526342 
+#>              67      -4.787e+05      1.460e-02   9.052e-02    1.000e+00  1.000e+00      4219 -3.717e+03 -3.717e+03                   
+#> Path [26] :Best Iter: [65] ELBO (-3717.199844) evaluations: (4219) 
+#> Path [27] :Initial log joint density = -481587.456470 
 #> Path [27] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              46      -4.788e+05      1.400e-02   3.706e-01    1.000e+00  1.000e+00      2369 -3.710e+03 -3.714e+03                   
-#> Path [27] :Best Iter: [34] ELBO (-3709.980558) evaluations: (2369) 
-#> Path [28] :Initial log joint density = -481380.382651 
+#>              68      -4.787e+05      7.145e-03   1.847e-01    7.295e-01  7.295e-01      4526 -3.717e+03 -3.718e+03                   
+#> Path [27] :Best Iter: [65] ELBO (-3716.850766) evaluations: (4526) 
+#> Path [28] :Initial log joint density = -481348.115203 
 #> Path [28] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              46      -4.788e+05      1.470e-02   2.428e-01    8.265e-01  8.265e-01      2462 -3.710e+03 -3.715e+03                   
-#> Path [28] :Best Iter: [37] ELBO (-3709.965186) evaluations: (2462) 
-#> Path [29] :Initial log joint density = -481436.840489 
+#>              59      -4.787e+05      5.367e-03   1.301e-01    7.361e-01  7.361e-01      3446 -3.716e+03 -3.718e+03                   
+#> Path [28] :Best Iter: [55] ELBO (-3716.343377) evaluations: (3446) 
+#> Path [29] :Initial log joint density = -481085.950291 
 #> Path [29] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              48      -4.788e+05      1.007e-02   1.900e-01    1.000e+00  1.000e+00      2550 -3.712e+03 -3.713e+03                   
-#> Path [29] :Best Iter: [45] ELBO (-3711.624550) evaluations: (2550) 
-#> Path [30] :Initial log joint density = -483023.935290 
+#>              51      -4.787e+05      2.162e-02   2.944e-01    1.000e+00  1.000e+00      2853 -3.720e+03 -3.721e+03                   
+#> Path [29] :Best Iter: [46] ELBO (-3720.286490) evaluations: (2853) 
+#> Path [30] :Initial log joint density = -481273.537475 
 #> Path [30] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              53      -4.788e+05      9.186e-03   1.557e-01    1.000e+00  1.000e+00      2936 -3.710e+03 -3.713e+03                   
-#> Path [30] :Best Iter: [48] ELBO (-3709.645776) evaluations: (2936) 
-#> Path [31] :Initial log joint density = -483940.045618 
+#>              54      -4.787e+05      1.056e-02   7.274e-02    1.000e+00  1.000e+00      3083 -3.720e+03 -3.719e+03                   
+#> Path [30] :Best Iter: [54] ELBO (-3718.873787) evaluations: (3083) 
+#> Path [31] :Initial log joint density = -481858.170765 
 #> Path [31] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              49      -4.788e+05      6.491e-03   1.522e-01    1.000e+00  1.000e+00      2711 -3.710e+03 -3.713e+03                   
-#> Path [31] :Best Iter: [43] ELBO (-3710.071356) evaluations: (2711) 
-#> Path [32] :Initial log joint density = -481420.701420 
+#>              73      -4.787e+05      6.053e-03   1.340e-01    8.068e-01  8.068e-01      5056 -3.717e+03 -3.718e+03                   
+#> Path [31] :Best Iter: [72] ELBO (-3716.943171) evaluations: (5056) 
+#> Path [32] :Initial log joint density = -481704.358252 
 #> Path [32] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              46      -4.788e+05      9.308e-03   2.871e-01    1.000e+00  1.000e+00      2408 -3.711e+03 -3.715e+03                   
-#> Path [32] :Best Iter: [43] ELBO (-3710.870258) evaluations: (2408) 
-#> Path [33] :Initial log joint density = -481789.072788 
+#>              70      -4.787e+05      9.291e-03   1.910e-01    1.000e+00  1.000e+00      4597 -3.717e+03 -3.718e+03                   
+#> Path [32] :Best Iter: [65] ELBO (-3717.250080) evaluations: (4597) 
+#> Path [33] :Initial log joint density = -481322.938824 
 #> Path [33] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              53      -4.788e+05      1.595e-02   3.247e-01    1.000e+00  1.000e+00      2890 -3.710e+03 -3.713e+03                   
-#> Path [33] :Best Iter: [45] ELBO (-3710.047868) evaluations: (2890) 
-#> Path [34] :Initial log joint density = -481423.366572 
+#>              50      -4.787e+05      1.593e-02   2.472e-01    4.514e-01  1.000e+00      2723 -3.722e+03 -3.723e+03                   
+#> Path [33] :Best Iter: [45] ELBO (-3721.848949) evaluations: (2723) 
+#> Path [34] :Initial log joint density = -481232.689057 
 #> Path [34] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              42      -4.788e+05      7.808e-03   1.899e-01    1.000e+00  1.000e+00      2071 -3.711e+03 -3.711e+03                   
-#> Path [34] :Best Iter: [37] ELBO (-3710.660337) evaluations: (2071) 
-#> Path [35] :Initial log joint density = -481418.324533 
+#>              51      -4.787e+05      1.290e-02   1.977e-01    1.000e+00  1.000e+00      2956 -3.722e+03 -3.724e+03                   
+#> Path [34] :Best Iter: [43] ELBO (-3721.968913) evaluations: (2956) 
+#> Path [35] :Initial log joint density = -481325.878293 
 #> Path [35] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              50      -4.788e+05      9.873e-03   1.854e-01    1.000e+00  1.000e+00      2724 -3.710e+03 -3.712e+03                   
-#> Path [35] :Best Iter: [45] ELBO (-3709.909431) evaluations: (2724) 
-#> Path [36] :Initial log joint density = -482466.485402 
+#>              54      -4.787e+05      1.938e-02   2.020e-01    1.000e+00  1.000e+00      3064 -3.718e+03 -3.722e+03                   
+#> Path [35] :Best Iter: [53] ELBO (-3718.071540) evaluations: (3064) 
+#> Path [36] :Initial log joint density = -481495.628667 
 #> Path [36] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              47      -4.788e+05      6.808e-03   1.042e-01    8.277e-01  8.277e-01      2587 -3.709e+03 -3.713e+03                   
-#> Path [36] :Best Iter: [34] ELBO (-3709.485421) evaluations: (2587) 
-#> Path [37] :Initial log joint density = -481653.071416 
+#>              72      -4.787e+05      1.447e-02   1.333e-01    1.000e+00  1.000e+00      4827 -3.716e+03 -3.717e+03                   
+#> Path [36] :Best Iter: [70] ELBO (-3716.379670) evaluations: (4827) 
+#> Path [37] :Initial log joint density = -481211.628356 
 #> Path [37] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              51      -4.788e+05      1.444e-02   1.716e-01    1.000e+00  1.000e+00      2773 -3.711e+03 -3.712e+03                   
-#> Path [37] :Best Iter: [50] ELBO (-3710.765877) evaluations: (2773) 
-#> Path [38] :Initial log joint density = -481466.840303 
+#>              64      -4.787e+05      6.437e-03   1.921e-01    7.017e-01  7.017e-01      3943 -3.717e+03 -3.719e+03                   
+#> Path [37] :Best Iter: [56] ELBO (-3717.333595) evaluations: (3943) 
+#> Path [38] :Initial log joint density = -481564.868767 
 #> Path [38] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              49      -4.788e+05      1.161e-02   1.952e-01    1.000e+00  1.000e+00      2549 -3.711e+03 -3.713e+03                   
-#> Path [38] :Best Iter: [39] ELBO (-3710.716774) evaluations: (2549) 
-#> Path [39] :Initial log joint density = -484268.077088 
+#>              72      -4.787e+05      1.135e-02   2.199e-01    1.000e+00  1.000e+00      4787 -3.718e+03 -3.719e+03                   
+#> Path [38] :Best Iter: [68] ELBO (-3718.122965) evaluations: (4787) 
+#> Path [39] :Initial log joint density = -481368.454024 
 #> Path [39] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              50      -4.788e+05      1.362e-02   3.291e-01    1.000e+00  1.000e+00      2730 -3.709e+03 -3.713e+03                   
-#> Path [39] :Best Iter: [49] ELBO (-3709.209259) evaluations: (2730) 
-#> Path [40] :Initial log joint density = -481381.909206 
+#>              69      -4.787e+05      8.961e-03   9.912e-02    1.000e+00  1.000e+00      4360 -3.717e+03 -3.717e+03                   
+#> Path [39] :Best Iter: [67] ELBO (-3717.278643) evaluations: (4360) 
+#> Path [40] :Initial log joint density = -481761.580553 
 #> Path [40] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              44      -4.788e+05      9.861e-03   2.563e-01    9.038e-01  9.038e-01      2253 -3.713e+03 -3.714e+03                   
-#> Path [40] :Best Iter: [39] ELBO (-3712.721501) evaluations: (2253) 
-#> Path [41] :Initial log joint density = -481561.268138 
+#>              70      -4.787e+05      1.149e-02   1.530e-01    1.000e+00  1.000e+00      4738 -3.716e+03 -3.717e+03                   
+#> Path [40] :Best Iter: [64] ELBO (-3715.636581) evaluations: (4738) 
+#> Path [41] :Initial log joint density = -484968.636292 
 #> Path [41] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              52      -4.788e+05      1.215e-02   2.320e-01    1.000e+00  1.000e+00      2969 -3.709e+03 -3.710e+03                   
-#> Path [41] :Best Iter: [50] ELBO (-3709.331225) evaluations: (2969) 
-#> Path [42] :Initial log joint density = -481364.751981 
+#>              55      -4.787e+05      7.962e-03   1.797e-01    1.000e+00  1.000e+00      3282 -3.721e+03 -3.719e+03                   
+#> Path [41] :Best Iter: [55] ELBO (-3718.678711) evaluations: (3282) 
+#> Path [42] :Initial log joint density = -483719.587481 
 #> Path [42] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              49      -4.788e+05      1.209e-02   2.419e-01    1.000e+00  1.000e+00      2588 -3.712e+03 -3.711e+03                   
-#> Path [42] :Best Iter: [49] ELBO (-3710.691017) evaluations: (2588) 
-#> Path [43] :Initial log joint density = -481475.680451 
+#>              56      -4.787e+05      9.962e-03   1.618e-01    1.000e+00  1.000e+00      3482 -3.718e+03 -3.718e+03                   
+#> Path [42] :Best Iter: [56] ELBO (-3717.813417) evaluations: (3482) 
+#> Path [43] :Initial log joint density = -481431.142817 
 #> Path [43] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              52      -4.788e+05      1.607e-02   3.270e-01    1.000e+00  1.000e+00      2873 -3.711e+03 -3.717e+03                   
-#> Path [43] :Best Iter: [50] ELBO (-3711.428870) evaluations: (2873) 
-#> Path [44] :Initial log joint density = -481440.917209 
+#>              53      -4.787e+05      1.146e-02   1.673e-01    1.000e+00  1.000e+00      3072 -3.721e+03 -3.721e+03                   
+#> Path [43] :Best Iter: [53] ELBO (-3721.395231) evaluations: (3072) 
+#> Path [44] :Initial log joint density = -483445.217752 
 #> Path [44] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              46      -4.788e+05      1.014e-02   1.964e-01    1.000e+00  1.000e+00      2433 -3.712e+03 -3.717e+03                   
-#> Path [44] :Best Iter: [33] ELBO (-3711.573676) evaluations: (2433) 
-#> Path [45] :Initial log joint density = -481210.885838 
+#>              54      -4.787e+05      8.978e-03   1.649e-01    9.350e-01  9.350e-01      3316 -3.722e+03 -3.724e+03                   
+#> Path [44] :Best Iter: [50] ELBO (-3721.691937) evaluations: (3316) 
+#> Path [45] :Initial log joint density = -481363.698139 
 #> Path [45] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              51      -4.788e+05      1.075e-02   1.768e-01    1.000e+00  1.000e+00      2697 -3.707e+03 -3.712e+03                   
-#> Path [45] :Best Iter: [46] ELBO (-3706.555120) evaluations: (2697) 
-#> Path [46] :Initial log joint density = -484940.549868 
+#>              52      -4.787e+05      3.042e-03   2.260e-01    5.914e-01  5.914e-01      2884 -3.721e+03 -3.725e+03                   
+#> Path [45] :Best Iter: [48] ELBO (-3721.100751) evaluations: (2884) 
+#> Path [46] :Initial log joint density = -481382.310075 
 #> Path [46] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              52      -4.788e+05      9.004e-03   1.792e-01    1.000e+00  1.000e+00      2929 -3.711e+03 -3.722e+03                   
-#> Path [46] :Best Iter: [45] ELBO (-3711.099750) evaluations: (2929) 
-#> Path [47] :Initial log joint density = -481418.017771 
+#>              52      -4.787e+05      4.753e-03   1.530e-01    7.406e-01  7.406e-01      2842 -3.722e+03 -3.725e+03                   
+#> Path [46] :Best Iter: [51] ELBO (-3722.453434) evaluations: (2842) 
+#> Path [47] :Initial log joint density = -481618.116536 
 #> Path [47] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              53      -4.788e+05      2.035e-02   2.219e-01    1.000e+00  1.000e+00      3059 -3.708e+03 -3.712e+03                   
-#> Path [47] :Best Iter: [52] ELBO (-3708.039753) evaluations: (3059) 
-#> Path [48] :Initial log joint density = -481515.755614 
+#>              66      -4.787e+05      1.482e-02   1.911e-01    1.000e+00  1.000e+00      4198 -3.717e+03 -3.719e+03                   
+#> Path [47] :Best Iter: [62] ELBO (-3717.084340) evaluations: (4198) 
+#> Path [48] :Initial log joint density = -481398.370753 
 #> Path [48] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              53      -4.788e+05      9.052e-03   1.663e-01    1.000e+00  1.000e+00      2887 -3.709e+03 -3.711e+03                   
-#> Path [48] :Best Iter: [49] ELBO (-3709.111802) evaluations: (2887) 
-#> Path [49] :Initial log joint density = -481993.181087 
+#>              59      -4.787e+05      1.075e-02   2.225e-01    1.000e+00  1.000e+00      3516 -3.717e+03 -3.718e+03                   
+#> Path [48] :Best Iter: [58] ELBO (-3717.445836) evaluations: (3516) 
+#> Path [49] :Initial log joint density = -481855.885815 
 #> Path [49] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              50      -4.788e+05      9.881e-03   2.140e-01    1.000e+00  1.000e+00      2710 -3.711e+03 -3.712e+03                   
-#> Path [49] :Best Iter: [43] ELBO (-3711.377316) evaluations: (2710) 
-#> Path [50] :Initial log joint density = -481588.145061 
+#>              67      -4.787e+05      6.350e-03   1.738e-01    9.541e-01  9.541e-01      4347 -3.718e+03 -3.717e+03                   
+#> Path [49] :Best Iter: [67] ELBO (-3716.816912) evaluations: (4347) 
+#> Path [50] :Initial log joint density = -481236.639469 
 #> Path [50] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
-#>              50      -4.788e+05      4.460e-03   1.943e-01    6.902e-01  6.902e-01      2719 -3.711e+03 -3.720e+03                   
-#> Path [50] :Best Iter: [31] ELBO (-3710.997115) evaluations: (2719) 
-#> Finished in  11.7 seconds.
+#>              55      -4.787e+05      1.994e-02   1.223e-01    1.000e+00  1.000e+00      3189 -3.722e+03 -3.723e+03                   
+#> Path [50] :Best Iter: [54] ELBO (-3721.836583) evaluations: (3189) 
+#> Finished in  12.6 seconds.
 #> sccomp says: to do hypothesis testing run `sccomp_test()`,
-#>   the `test_composition_above_logit_fold_change` = 0.1 equates to a change of ~10%, and
+#>   the `test_composition_above_CLR_fold_change` = 0.1 equates to a change of ~10%, and
 #>   0.7 equates to ~100% increase, if the baseline is ~0.1 proportion.
 #>   Use `sccomp_proportional_fold_change` to convert c_effect (linear) to proportion difference (non-linear).
 #> sccomp says: auto-cleanup removed 1 draw files from 'sccomp_draws_files'

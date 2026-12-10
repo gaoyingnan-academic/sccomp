@@ -39,20 +39,31 @@ A tibble (`tbl`) with the following columns:
 - **exposure** - A numeric column representing the total counts (sum of
   counts across cell groups) for each sample.
 
+- **residuals_unconstrained** - A numeric column representing the
+  residuals on the unconstrained scale, calculated as the difference
+  between the inverse softmax transform of observed proportions and the
+  predicted unconstrained predictors.
+
 ## Details
 
 The function performs the following steps:
 
-1.  Extracts the predicted mean proportions for each cell group and
-    sample using
+1.  Extracts the predicted mean proportions and unconstrained predictors
+    for each cell group and sample using
     [`sccomp_predict()`](https://mangiolalaboratory.github.io/sccomp/reference/sccomp_predict.md).
 
 2.  Calculates the observed proportions from the original count data.
 
-3.  Computes residuals by subtracting the predicted proportions from the
-    observed proportions.
+3.  Computes residuals on the proportion scale by subtracting the
+    predicted proportions from the observed proportions.
 
-4.  Returns a tibble containing the sample, cell group, residuals, and
+4.  Computes residuals on the unconstrained (log-ratio) scale by: (1)
+    applying inverse softmax (log-ratio transform with sum-to-zero
+    normalization) to observed proportions, (2) subtracting the
+    predicted unconstrained predictors.
+
+5.  Returns a tibble containing the sample, cell group, residuals
+    (proportion scale), residuals_unconstrained (log-ratio scale), and
     exposure (total counts per sample).
 
 ## References
@@ -96,12 +107,14 @@ print(residuals)
 #>   approximate_posterior_inference.
 #> sccomp says: count column is an integer. The sum-constrained beta binomial model will be used
 #> sccomp says: estimation
-#> sccomp says: the composition design matrix has columns: (Intercept), typecancer
-#> sccomp says: the variability design matrix has columns: (Intercept)
+#> sccomp says: model design matrices
+#>   composition X: 2 parameters: (Intercept), typecancer
+#>   variability Xa: 1 parameter: (Intercept)
+#>   random effects: none
 #> Loading model from cache...
 #> Init values were only set for a subset of parameters. 
 #> Missing init values for the following parameters:
-#> random_effect_raw, random_effect_raw_2, random_effect_sigma_mu, random_effect_sigma_sigma, random_effect_sigma_raw, sigma_correlation_factor, random_effect_sigma_raw_2, sigma_correlation_factor_2, zero_random_effect
+#> prec_slope_2, random_effect_raw_1, random_effect_sigma_raw_1, sigma_correlation_factor_1, random_effect_raw_2, random_effect_sigma_raw_2, sigma_correlation_factor_2, random_effect_raw_3, random_effect_sigma_raw_3, sigma_correlation_factor_3, random_effect_raw_4, random_effect_sigma_raw_4, sigma_correlation_factor_4, random_effect_raw_5, random_effect_sigma_raw_5, sigma_correlation_factor_5, random_effect_raw_6, random_effect_sigma_raw_6, sigma_correlation_factor_6, random_effect_sigma_mu, random_effect_sigma_sigma, zero_random_effect
 #> 
 #> To disable this message use options(cmdstanr_warn_inits = FALSE).
 #> ------------------------------------------------------------ 
@@ -109,8 +122,8 @@ print(residuals)
 #>   This procedure has not been thoroughly tested and may be unstable 
 #>   or buggy. The interface is subject to change. 
 #> ------------------------------------------------------------ 
-#> Gradient evaluation took 0.000367 seconds 
-#> 1000 transitions using 10 leapfrog steps per transition would take 3.67 seconds. 
+#> Gradient evaluation took 0.000294 seconds 
+#> 1000 transitions using 10 leapfrog steps per transition would take 2.94 seconds. 
 #> Adjust your expectations accordingly! 
 #> Begin eta adaptation. 
 #> Iteration:   1 / 250 [  0%]  (Adaptation) 
@@ -121,39 +134,38 @@ print(residuals)
 #> Success! Found best value [eta = 1] earlier than expected. 
 #> Begin stochastic gradient ascent. 
 #>   iter             ELBO   delta_ELBO_mean   delta_ELBO_med   notes  
-#>    100        -4472.862             1.000            1.000 
-#>    200        -3754.237             0.596            1.000 
-#>    300        -3713.096             0.401            0.191 
-#>    400        -3719.384             0.301            0.191 
-#>    500        -3709.501             0.241            0.011 
-#>    600        -3709.158             0.201            0.011 
-#>    700        -3707.014             0.173            0.003   MEDIAN ELBO CONVERGED 
+#>    100        -4901.127             1.000            1.000 
+#>    200        -3950.328             0.620            1.000 
+#>    300        -3730.316             0.433            0.241 
+#>    400        -3709.997             0.326            0.241 
+#>    500        -3712.115             0.261            0.059 
+#>    600        -3713.270             0.218            0.059 
+#>    700        -3714.021             0.187            0.005   MEDIAN ELBO CONVERGED 
 #> Drawing a sample of size 4000 from the approximate posterior...  
 #> COMPLETED. 
-#> Finished in  2.6 seconds.
-#> Warning: Unknown or uninitialised column: `c_R_k_hat`.
-#> Warning: no non-missing arguments to max; returning -Inf
+#> Finished in  2.3 seconds.
 #> sccomp says: to do hypothesis testing run `sccomp_test()`,
-#>   the `test_composition_above_logit_fold_change` = 0.1 equates to a change of ~10%, and
+#>   the `test_composition_above_CLR_fold_change` = 0.1 equates to a change of ~10%, and
 #>   0.7 equates to ~100% increase, if the baseline is ~0.1 proportion.
 #>   Use `sccomp_proportional_fold_change` to convert c_effect (linear) to proportion difference (non-linear).
 #> sccomp says: auto-cleanup removed 1 draw files from 'sccomp_draws_files'
 #> Loading model from cache...
 #> Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
 #> 
+#> Chain 1  Elapsed Time: 0.522 seconds (Generated Quantities) 
 #> Chain 1 finished in 0.0 seconds.
-#> # A tibble: 720 × 4
-#>    sample cell_group residuals exposure
-#>    <chr>  <chr>          <dbl>    <int>
-#>  1 10x_6K B1           0.0107      5030
-#>  2 10x_6K B2          -0.0272      5030
-#>  3 10x_6K B3          -0.00488     5030
-#>  4 10x_6K BM           0.00204     5030
-#>  5 10x_6K CD4 1        0.00210     5030
-#>  6 10x_6K CD4 2       -0.0162      5030
-#>  7 10x_6K CD4 3        0.0613      5030
-#>  8 10x_6K CD4 4       -0.00105     5030
-#>  9 10x_6K CD4 5       -0.00139     5030
-#> 10 10x_6K CD8 1       -0.0283      5030
+#> # A tibble: 720 × 5
+#>    sample cell_group residuals exposure residuals_unconstrained
+#>    <chr>  <chr>          <dbl>    <int>                   <dbl>
+#>  1 10x_6K B1          0.0144       5030                  0.232 
+#>  2 10x_6K B2         -0.0285       5030                 -1.25  
+#>  3 10x_6K B3         -0.00532      5030                 -0.504 
+#>  4 10x_6K BM          0.00147      5030                  0.202 
+#>  5 10x_6K CD4 1      -0.00214      5030                 -0.0734
+#>  6 10x_6K CD4 2      -0.0141       5030                 -0.328 
+#>  7 10x_6K CD4 3       0.0557       5030                  0.521 
+#>  8 10x_6K CD4 4      -0.000870     5030                 -0.890 
+#>  9 10x_6K CD4 5       0.00196      5030                  0.0768
+#> 10 10x_6K CD8 1      -0.0230       5030                 -0.232 
 #> # ℹ 710 more rows
 ```

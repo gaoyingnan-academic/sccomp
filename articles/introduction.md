@@ -9,11 +9,11 @@ detection, random effects, and advanced statistical methods for cell
 type proportion analysis. Perfect for cancer research, immunology, and
 single-cell genomics.
 
-[![Lifecycle:maturing](https://img.shields.io/badge/lifecycle-maturing-blue.svg)](https://www.tidyverse.org/lifecycle/#maturing)
+[![Lifecycle:maturing](https://img.shields.io/badge/lifecycle-maturing-blue.svg)](https://lifecycle.r-lib.org/articles/stages.html#maturing)
 [![R build
-status](https://github.com/stemangiola/sccomp/workflows/R-CMD-check/badge.svg)](https://github.com/stemangiola/sccomp/actions/)
+status](https://github.com/MangiolaLaboratory/sccomp/actions/workflows/workflow_with_cmdstanr.yml/badge.svg)](https://github.com/MangiolaLaboratory/sccomp/actions/workflows/workflow_with_cmdstanr.yml)
 
-## ![](../inst/logo-01.png)
+## ![](logo-01.png)
 
 **sccomp** is a powerful R package designed for comprehensive
 differential composition and variability analysis in single-cell
@@ -29,7 +29,7 @@ variability analyses capable of jointly modelling data count
 distribution, compositionality, group-specific variability, and
 proportion mean-variability association, while being robust to outliers.
 
-![](../inst/cartoon_methods.png)
+![](cartoon_methods.png)
 
 #### Comprehensive Method Comparison
 
@@ -43,19 +43,19 @@ proportion mean-variability association, while being robust to outliers.
 - **VII** Mixed effect modelling
 - **VIII** Removal unwanted effects
 
-| Method           | Year | Model                         | I   | II  | III | IV  | V   | VI  | VII | VIII |
-|------------------|------|-------------------------------|-----|-----|-----|-----|-----|-----|-----|------|
-| **sccomp**       | 2023 | Sum-constrained Beta-binomial | ●   | ●   | ●   | ●   | ●   | ●   | ●   | ●    |
-| **scCODA**       | 2021 | Dirichlet-multinomial         | ●   | ●   |     |     |     |     |     |      |
-| **quasi-binom.** | 2021 | Quasi-binomial                | ●   |     | ●   |     |     |     |     |      |
-| **rlm**          | 2021 | Robust-log-linear             |     | ●   |     |     | ●   |     |     |      |
-| **propeller**    | 2021 | Logit-linear + limma          |     | ●   | ●   | ●   |     |     |     |      |
-| **ANCOM-BC**     | 2020 | Log-linear                    |     | ●   | ●   |     |     |     |     |      |
-| **corncob**      | 2020 | Beta-binomial                 | ●   |     | ●   |     |     |     |     |      |
-| **scDC**         | 2019 | Log-linear                    |     | ●   | ●   |     |     |     |     |      |
-| **dmbvs**        | 2017 | Dirichlet-multinomial         | ●   | ●   |     |     |     |     |     |      |
-| **MixMC**        | 2016 | Zero-inflated Log-linear      |     | ●   | ●   |     |     |     |     |      |
-| **ALDEx2**       | 2014 | Dirichlet-multinomial         | ●   | ●   |     |     |     |     |     |      |
+| Method | Year | Model | I | II | III | IV | V | VI | VII | VIII |
+|----|----|----|----|----|----|----|----|----|----|----|
+| **sccomp** | 2023 | Sum-constrained Beta-binomial | ● | ● | ● | ● | ● | ● | ● | ● |
+| **scCODA** | 2021 | Dirichlet-multinomial | ● | ● |  |  |  |  |  |  |
+| **quasi-binom.** | 2021 | Quasi-binomial | ● |  | ● |  |  |  |  |  |
+| **rlm** | 2021 | Robust-log-linear |  | ● |  |  | ● |  |  |  |
+| **propeller** | 2021 | Logit-linear + limma |  | ● | ● | ● |  |  |  |  |
+| **ANCOM-BC** | 2020 | Log-linear |  | ● | ● |  |  |  |  |  |
+| **corncob** | 2020 | Beta-binomial | ● |  | ● |  |  |  |  |  |
+| **scDC** | 2019 | Log-linear |  | ● | ● |  |  |  |  |  |
+| **dmbvs** | 2017 | Dirichlet-multinomial | ● | ● |  |  |  |  |  |  |
+| **MixMC** | 2016 | Zero-inflated Log-linear |  | ● | ● |  |  |  |  |  |
+| **ALDEx2** | 2014 | Dirichlet-multinomial | ● | ● |  |  |  |  |  |  |
 
 #### Scientific Citation
 
@@ -88,6 +88,7 @@ forgot).
 **Bioconductor**
 
 ``` r
+
 if (!requireNamespace("BiocManager")) install.packages("BiocManager")
 
 # Step 1
@@ -104,6 +105,7 @@ cmdstanr::install_cmdstan()
 **Github**
 
 ``` r
+
 # Step 1
 devtools::install_github("MangiolaLaboratory/sccomp")
 
@@ -115,21 +117,70 @@ cmdstanr::check_cmdstan_toolchain(fix = TRUE) # Just checking system setting
 cmdstanr::install_cmdstan()
 ```
 
+#### Server special requirements: Restricted or read-only environments
+
+`sccomp` needs to write files to disk (compiled Stan models, draw
+files). On shared servers or restricted environments:
+
+1.  **Prefer installing locally** – Install sccomp in a user-writable R
+    library so it can use the default cache `~/.sccomp_models`.
+2.  **Or request write access** – Ask your system administrator for
+    permission to write in your user directories.
+
+If your administrator has pre-compiled models in a shared directory
+(e.g. `/opt/sccomp_models`), you can point sccomp to that cache
+**before** calling any sccomp function. This is required because
+`sccomp_boxplot`, `sccomp_estimate`, and other functions use internal
+routines that check the cache directory:
+
+``` r
+
+library(sccomp)
+
+cache_stan_model_dir <- "/opt/sccomp_models"
+
+# Set the cache directory before any sccomp call
+utils::assignInNamespace("sccomp_stan_models_cache_dir", cache_stan_model_dir, ns = "sccomp")
+
+# Now run your analysis
+sccomp_result <- 
+  counts_obj |>
+  sccomp_estimate(formula_composition = ~ type, sample = "sample", cell_group = "cell_group", 
+                  abundance = "count", cores = 1) |>
+  sccomp_test()
+
+sccomp_result |> sccomp_boxplot(factor = "type")
+```
+
+Alternatively, pass `cache_stan_model` explicitly in each call:
+
+``` r
+
+sccomp_result <- 
+  counts_obj |>
+  sccomp_estimate(..., cache_stan_model = "/opt/sccomp_models") |>
+  sccomp_remove_outliers(cache_stan_model = "/opt/sccomp_models") |>
+  sccomp_test()
+
+sccomp_result |> sccomp_boxplot(factor = "type", cache_stan_model = "/opt/sccomp_models")
+```
+
 ### Core Functions
 
-| Function                         | Description                                                                                                                 |
-|----------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
-| `sccomp_estimate`                | Fit the model onto the data, and estimate the coefficients                                                                  |
-| `sccomp_remove_outliers`         | Identify outliers probabilistically based on the model fit, and exclude them from the estimation                            |
-| `sccomp_test`                    | Calculate the probability that the coefficients are outside the H0 interval (i.e. test_composition_above_logit_fold_change) |
-| `sccomp_replicate`               | Simulate data from the model, or part of the model                                                                          |
-| `sccomp_predict`                 | Predicts proportions, based on the model, or part of the model                                                              |
-| `sccomp_remove_unwanted_effects` | Removes the variability for unwanted factors                                                                                |
-| `plot`                           | Plots summary plots to assess significance                                                                                  |
+| Function | Description |
+|----|----|
+| `sccomp_estimate` | Fit the model onto the data, and estimate the coefficients |
+| `sccomp_remove_outliers` | Identify outliers probabilistically based on the model fit, and exclude them from the estimation |
+| `sccomp_test` | Calculate the probability that the coefficients are outside the H0 interval (i.e. test_composition_above_CLR_fold_change) |
+| `sccomp_replicate` | Simulate data from the model, or part of the model |
+| `sccomp_predict` | Predicts proportions, based on the model, or part of the model |
+| `sccomp_remove_unwanted_effects` | Removes the variability for unwanted factors |
+| `plot` | Plots summary plots to assess significance |
 
 ## Analysis Tutorial
 
 ``` r
+
 library(dplyr)
 library(sccomp)
 library(ggplot2)
@@ -149,6 +200,7 @@ formula_variability is set).
 #### From Seurat, SingleCellExperiment, metadata objects
 
 ``` r
+
 sccomp_result = 
   sce_obj |>
   sccomp_estimate( 
@@ -164,6 +216,7 @@ sccomp_result =
 #### From counts
 
 ``` r
+
 sccomp_result = 
   counts_obj |>
   sccomp_estimate( 
@@ -211,6 +264,7 @@ The output is a tibble containing the **Following columns**
 - `count_data` - Nested input count data.
 
 ``` r
+
 sccomp_result
 ```
 
@@ -234,16 +288,16 @@ sccomp_result
     ## # A tibble: 72 × 19
     ##    cell_group parameter  factor  c_lower c_effect c_upper   c_pH0   c_FDR c_rhat
     ##    <chr>      <chr>      <chr>     <dbl>    <dbl>   <dbl>   <dbl>   <dbl>  <dbl>
-    ##  1 B1         (Intercep… NA      0.954      1.20   1.46   0       0        1.000
-    ##  2 B1         typecancer type   -0.927     -0.615 -0.322  0       0        1.000
-    ##  3 B2         (Intercep… NA      0.511      0.774  1.03   0       0        1.00 
-    ##  4 B2         typecancer type   -0.976     -0.673 -0.352  0.00150 1.36e-4  1.00 
-    ##  5 B3         (Intercep… NA     -0.583     -0.332 -0.0701 0.0420  3.58e-3  1.00 
-    ##  6 B3         typecancer type   -0.573     -0.276  0.0340 0.124   2.47e-2  1.000
-    ##  7 BM         (Intercep… NA     -1.23      -0.971 -0.725  0       0        1.00 
-    ##  8 BM         typecancer type   -0.586     -0.285  0.0204 0.115   2.04e-2  1.00 
-    ##  9 CD4 1      (Intercep… NA      0.196      0.366  0.530  0       0        1.00 
-    ## 10 CD4 1      typecancer type   -0.00599    0.209  0.429  0.158   3.00e-2  1.000
+    ##  1 B1         (Intercep… NA      0.948      1.21   1.46   0       0        1.00 
+    ##  2 B1         typecancer type   -0.931     -0.591 -0.244  1.50e-3 2.27e-4  1.000
+    ##  3 B2         (Intercep… NA      0.521      0.790  1.06   0       0        1.000
+    ##  4 B2         typecancer type   -0.964     -0.632 -0.300  5.00e-4 5.56e-5  1.00 
+    ##  5 B3         (Intercep… NA     -0.573     -0.322 -0.0479 5.85e-2 3.97e-3  1.000
+    ##  6 B3         typecancer type   -0.555     -0.252  0.0626 1.62e-1 3.15e-2  1.00 
+    ##  7 BM         (Intercep… NA     -1.21      -0.977 -0.728  0       0        1.00 
+    ##  8 BM         typecancer type   -0.569     -0.248  0.0700 1.82e-1 3.73e-2  1.000
+    ##  9 CD4 1      (Intercep… NA      0.223      0.382  0.551  0       0        1.000
+    ## 10 CD4 1      typecancer type    0.00803    0.223  0.450  1.31e-1 2.07e-2  1.00 
     ## # ℹ 62 more rows
     ## # ℹ 10 more variables: c_ess_bulk <dbl>, c_ess_tail <dbl>, v_lower <dbl>,
     ## #   v_effect <dbl>, v_upper <dbl>, v_pH0 <dbl>, v_FDR <dbl>, v_rhat <dbl>,
@@ -255,6 +309,7 @@ sccomp_result
 the estimation.
 
 ``` r
+
 sccomp_result = 
   counts_obj |>
   sccomp_estimate( 
@@ -273,10 +328,12 @@ sccomp_result =
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 2.124 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 2.133 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
 ### Visualization and Summary Plots
@@ -286,17 +343,27 @@ represent the posterior predictive check. If the model is descriptively
 adequate for the data, the blue boxplots should roughly overlay the
 black boxplots, which represent the observed data. The outliers are
 coloured in red. A boxplot will be returned for every (discrete)
-covariate present in formula_composition. The colour coding represents
-the significant associations for composition and/or variability.
+covariate present in formula_composition; continuous covariates are
+visualised with
+[`sccomp_scatterplot()`](https://mangiolalaboratory.github.io/sccomp/reference/sccomp_scatterplot.md)
+instead (see Continuous Factor Analysis below). The colour coding
+represents the significant associations for composition and/or
+variability.
 
 ``` r
+
 sccomp_result |> 
   sccomp_boxplot(factor = "type")
 ```
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
+
+    ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
+    ## generated_proportions), : Ignoring unknown parameters:
+    ## `median.linewidth`
 
 ![](introduction_files/figure-html/boxplot-basic-1.png)
 
@@ -305,21 +372,29 @@ especially for complex models, where multiple factors can significantly
 impact the proportions.
 
 ``` r
+
 sccomp_result |> 
   sccomp_boxplot(factor = "type", remove_unwanted_effects = TRUE)
 ```
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 0.523 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 0.532 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 0.104 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
+
+    ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
+    ## generated_proportions), : Ignoring unknown parameters:
+    ## `median.linewidth`
 
 ![](introduction_files/figure-html/boxplot-adjusted-1.png)
 
@@ -332,6 +407,7 @@ plot. For example, you can add labels showing FDR values or other
 statistics:
 
 ``` r
+
 sccomp_result |> 
   sccomp_boxplot(factor = "type") +
 
@@ -344,13 +420,19 @@ sccomp_result |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 0.104 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
+
+    ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
+    ## generated_proportions), : Ignoring unknown parameters:
+    ## `median.linewidth`
 
 ![](introduction_files/figure-html/boxplot-fdr-labels-1.png)
 
 You can also add text annotations for p-values:
 
 ``` r
+
 sccomp_result |> 
   sccomp_boxplot(factor = "type") +
 
@@ -363,7 +445,12 @@ sccomp_result |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 0.104 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
+
+    ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
+    ## generated_proportions), : Ignoring unknown parameters:
+    ## `median.linewidth`
 
 ![](introduction_files/figure-html/boxplot-pvalue-labels-1.png)
 
@@ -375,8 +462,9 @@ significant if it exceeds the minimal effect according to the 95%
 credible interval. Facets represent the covariates in the model.
 
 ``` r
+
 sccomp_result |> 
-  plot_1D_intervals()
+  sccomp_plot_intervals_1D()
 ```
 
 ![](introduction_files/figure-html/plot-1d-intervals-1.png)
@@ -388,15 +476,33 @@ abundance and the variability. This shrinkage is adaptive as it is
 modelled jointly, thanks to Bayesian inference.
 
 ``` r
+
 sccomp_result |> 
-  plot_2D_intervals()
+  sccomp_plot_intervals_2D()
 ```
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
 
 ![](introduction_files/figure-html/plot-2d-intervals-1.png)
 
 You can produce the series of plots calling the `plot` method.
 
 ``` r
+
 sccomp_result |> plot() 
 ```
 
@@ -415,6 +521,7 @@ precision threshold (e.g., deconvolution), zeros are converted to the
 smallest non-zero value.
 
 ``` r
+
 sccomp_result = 
   counts_obj |>
   sccomp_estimate( 
@@ -434,6 +541,7 @@ sccomp_result =
 have a continuous and binary covariate.
 
 ``` r
+
 res =
     seurat_obj |>
     sccomp_estimate(
@@ -442,7 +550,8 @@ res =
       cell_group = "cell_group",
       cores = 1, verbose=FALSE,
       max_sampling_iterations = 2000
-    )
+    ) |>
+    sccomp_test()
 
 res
 ```
@@ -464,22 +573,74 @@ res
     ##   For each parameter, n_eff is the effective sample size and R_k_hat is the potential
     ##   scale reduction factor on split chains (at convergence, R_k_hat = 1).
     ## 
-    ## # A tibble: 90 × 15
-    ##    cell_group        parameter factor c_lower c_effect c_upper c_rhat c_ess_bulk
-    ##    <chr>             <chr>     <chr>    <dbl>    <dbl>   <dbl>  <dbl>      <dbl>
-    ##  1 B immature        (Interce… NA       0.556   0.836    1.12   1.00       1820.
-    ##  2 B immature        typeheal… type     1.03    1.35     1.67   1.000      1982.
-    ##  3 B immature        continuo… conti…  -0.270   0.0472   0.364  1.00       2226.
-    ##  4 B mem             (Interce… NA      -0.984  -0.675   -0.354  1.00       2097.
-    ##  5 B mem             typeheal… type     1.19    1.57     1.93   1.00       1891.
-    ##  6 B mem             continuo… conti…  -0.270   0.0740   0.404  1.000      2050.
-    ##  7 CD4 cm S100A4     (Interce… NA       1.32    1.55     1.79   1.00       2135.
-    ##  8 CD4 cm S100A4     typeheal… type     0.862   1.13     1.40   1.000      2165.
-    ##  9 CD4 cm S100A4     continuo… conti…  -0.107   0.177    0.448  1.00       1876.
-    ## 10 CD4 cm high cyto… (Interce… NA      -0.924  -0.585   -0.235  1.000      1939.
+    ## # A tibble: 90 × 19
+    ##    cell_group   parameter factor c_lower c_effect c_upper   c_pH0   c_FDR c_rhat
+    ##    <chr>        <chr>     <chr>    <dbl>    <dbl>   <dbl>   <dbl>   <dbl>  <dbl>
+    ##  1 B immature   (Interce… NA      0.575    0.853    1.14  0       0        1.000
+    ##  2 B immature   typeheal… type    1.04     1.36     1.68  0       0        1.00 
+    ##  3 B immature   continuo… conti… -0.277    0.0568   0.369 5.95e-1 4.05e-1  1.00 
+    ##  4 B mem        (Interce… NA     -1.06    -0.733   -0.405 5.00e-4 2.78e-5  1.00 
+    ##  5 B mem        typeheal… type    1.30     1.68     2.05  0       0        1.000
+    ##  6 B mem        continuo… conti… -0.265    0.0724   0.413 5.6 e-1 3.89e-1  1.00 
+    ##  7 CD4 cm S100… (Interce… NA      1.35     1.59     1.83  0       0        1.00 
+    ##  8 CD4 cm S100… typeheal… type    0.849    1.12     1.39  0       0        1.00 
+    ##  9 CD4 cm S100… continuo… conti… -0.0916   0.169    0.438 2.99e-1 1.94e-1  1.00 
+    ## 10 CD4 cm high… (Interce… NA     -0.907   -0.584   -0.227 6.50e-3 7.83e-4  1.00 
     ## # ℹ 80 more rows
-    ## # ℹ 7 more variables: c_ess_tail <dbl>, v_lower <dbl>, v_effect <dbl>,
-    ## #   v_upper <dbl>, v_rhat <dbl>, v_ess_bulk <dbl>, v_ess_tail <dbl>
+    ## # ℹ 10 more variables: c_ess_bulk <dbl>, c_ess_tail <dbl>, v_lower <dbl>,
+    ## #   v_effect <dbl>, v_upper <dbl>, v_pH0 <dbl>, v_FDR <dbl>, v_rhat <dbl>,
+    ## #   v_ess_bulk <dbl>, v_ess_tail <dbl>
+
+For continuous covariates, use
+[`sccomp_scatterplot()`](https://mangiolalaboratory.github.io/sccomp/reference/sccomp_scatterplot.md)
+instead of
+[`sccomp_boxplot()`](https://mangiolalaboratory.github.io/sccomp/reference/sccomp_boxplot.md).
+Points are observed proportions; the black line is a smooth of the data
+and the blue ribbon is the posterior predictive trend.
+
+``` r
+
+res |>
+  sccomp_scatterplot(factor = "continuous_covariate")
+```
+
+    ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
+    ## 
+    ## Chain 1  Elapsed Time: 0.903 seconds (Generated Quantities) 
+    ## Chain 1 finished in 0.0 seconds.
+
+    ## Warning: `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+    ## `position_jitterdodge()` requires non-overlapping x intervals.
+
+![](introduction_files/figure-html/continuous-scatterplot-1.png)
 
 ### Random Effect Modeling (Mixed-Effect Modeling)
 
@@ -501,6 +662,7 @@ variability).
 Here is the input data
 
 ``` r
+
 seurat_obj[[]] |> as_tibble()
 ```
 
@@ -521,6 +683,7 @@ seurat_obj[[]] |> as_tibble()
     ## # ℹ 1 more variable: continuous_covariate <dbl>
 
 ``` r
+
 res = 
   seurat_obj |>
   sccomp_estimate( 
@@ -531,6 +694,11 @@ res =
     cores = 1, verbose = FALSE,
     max_sampling_iterations = 2000
   ) 
+```
+
+    ## Warning: Dropping 'draws_df' class as required metadata was removed.
+
+``` r
 
 res
 ```
@@ -553,27 +721,28 @@ res
     ##   scale reduction factor on split chains (at convergence, R_k_hat = 1).
     ## 
     ## # A tibble: 180 × 15
-    ##    cell_group parameter        factor c_lower c_effect c_upper c_rhat c_ess_bulk
-    ##    <chr>      <chr>            <chr>    <dbl>    <dbl>   <dbl>  <dbl>      <dbl>
-    ##  1 B immature (Intercept)      NA      0.552   0.871    1.21     1.01       252.
-    ##  2 B immature typehealthy      type    0.819   1.19     1.68     1.00       122.
-    ##  3 B immature (Intercept)___G… NA     -0.407   0.0380   0.467    1.00       136.
-    ##  4 B immature (Intercept)___G… NA     -0.275   0.214    0.661    1.00       106.
-    ##  5 B immature (Intercept)___G… NA     -0.0911  0.229    0.585    1.00       191.
-    ##  6 B immature (Intercept)___G… NA     -0.721  -0.279    0.0591   1.00       155.
-    ##  7 B mem      (Intercept)      NA     -0.842  -0.472   -0.0545   1.00       156.
-    ##  8 B mem      typehealthy      type    0.730   1.26     1.71     1.01       107.
-    ##  9 B mem      (Intercept)___G… NA     -0.362   0.00974  0.486    1.01       138.
-    ## 10 B mem      (Intercept)___G… NA     -0.0244  0.277    0.790    1.02       135.
+    ##    cell_group        parameter factor c_lower c_effect c_upper c_rhat c_ess_bulk
+    ##    <chr>             <chr>     <chr>    <dbl>    <dbl>   <dbl>  <dbl>      <dbl>
+    ##  1 B immature        (Interce… NA       0.490    0.892   1.26   1.01        125.
+    ##  2 B immature        typeheal… type     0.767    1.25    1.72   1.01        109.
+    ##  3 B mem             (Interce… NA      -0.983   -0.570  -0.137  1.00        127.
+    ##  4 B mem             typeheal… type     0.980    1.45    1.94   1.00        113.
+    ##  5 CD4 cm high cyto… (Interce… NA      -1.15    -0.690  -0.208  1.00        138.
+    ##  6 CD4 cm high cyto… typeheal… type    -2.25    -1.75   -1.27   1.00        115.
+    ##  7 CD4 cm ribosome   (Interce… NA      -0.201    0.185   0.592  1.000       194.
+    ##  8 CD4 cm ribosome   typeheal… type    -1.25    -0.727  -0.219  1.00        126.
+    ##  9 CD4 cm S100A4     (Interce… NA       1.32     1.61    1.91   1.00        184.
+    ## 10 CD4 cm S100A4     typeheal… type     0.591    0.938   1.27   1.01        112.
     ## # ℹ 170 more rows
-    ## # ℹ 7 more variables: c_ess_tail <dbl>, v_lower <dbl>, v_effect <dbl>,
-    ## #   v_upper <dbl>, v_rhat <dbl>, v_ess_bulk <dbl>, v_ess_tail <dbl>
+    ## # ℹ 7 more variables: c_ess_tail <dbl>, v_upper <dbl>, v_effect <dbl>,
+    ## #   v_lower <dbl>, v_rhat <dbl>, v_ess_bulk <dbl>, v_ess_tail <dbl>
 
 #### Random Effect Model (random slopes)
 
 `sccomp` can model random slopes. We provide an example below.
 
 ``` r
+
 res = 
   seurat_obj |>
   sccomp_estimate(
@@ -584,6 +753,11 @@ res =
       cores = 1, verbose = FALSE,
       max_sampling_iterations = 2000
     )
+```
+
+    ## Warning: Dropping 'draws_df' class as required metadata was removed.
+
+``` r
 
 res
 ```
@@ -606,21 +780,21 @@ res
     ##   scale reduction factor on split chains (at convergence, R_k_hat = 1).
     ## 
     ## # A tibble: 240 × 15
-    ##    cell_group parameter        factor c_lower c_effect c_upper c_rhat c_ess_bulk
-    ##    <chr>      <chr>            <chr>    <dbl>    <dbl>   <dbl>  <dbl>      <dbl>
-    ##  1 B immature (Intercept)      NA      0.458   0.849    1.28    1.02       108. 
-    ##  2 B immature typehealthy      type    0.729   1.22     1.67    1.00        87.9
-    ##  3 B immature (Intercept)___G… NA     -0.223   0.0210   0.347   1.00       153. 
-    ##  4 B immature typehealthy___G… NA     -0.227   0.00207  0.295   1.00       200. 
-    ##  5 B immature (Intercept)___G… NA     -0.133   0.124    0.481   1.02       133. 
-    ##  6 B immature typehealthy___G… NA     -0.119   0.0998   0.443   1.00       168. 
-    ##  7 B immature (Intercept)___G… NA     -0.0396  0.200    0.560   1.01       123. 
-    ##  8 B immature (Intercept)___G… NA     -0.656  -0.222    0.0328  1.000      120. 
-    ##  9 B mem      (Intercept)      NA     -1.04   -0.544   -0.158   1.00       137. 
-    ## 10 B mem      typehealthy      type    0.775   1.32     1.86    1.01        89.0
+    ##    cell_group        parameter factor c_lower c_effect c_upper c_rhat c_ess_bulk
+    ##    <chr>             <chr>     <chr>    <dbl>    <dbl>   <dbl>  <dbl>      <dbl>
+    ##  1 B immature        (Interce… NA       0.516    0.885   1.27    1.01      144. 
+    ##  2 B immature        typeheal… type     0.774    1.24    1.72    1.00      112. 
+    ##  3 B mem             (Interce… NA      -1.01    -0.581  -0.139   1.00      112. 
+    ##  4 B mem             typeheal… type     0.838    1.44    1.97    1.01       96.7
+    ##  5 CD4 cm high cyto… (Interce… NA      -1.14    -0.689  -0.287   1.00      199. 
+    ##  6 CD4 cm high cyto… typeheal… type    -2.34    -1.77   -1.18    1.00      115. 
+    ##  7 CD4 cm ribosome   (Interce… NA      -0.186    0.198   0.592   1.00      198. 
+    ##  8 CD4 cm ribosome   typeheal… type    -1.27    -0.685  -0.137   1.00      111. 
+    ##  9 CD4 cm S100A4     (Interce… NA       1.33     1.63    1.95    1.00      101. 
+    ## 10 CD4 cm S100A4     typeheal… type     0.533    0.903   1.26    1.01      113. 
     ## # ℹ 230 more rows
-    ## # ℹ 7 more variables: c_ess_tail <dbl>, v_lower <dbl>, v_effect <dbl>,
-    ## #   v_upper <dbl>, v_rhat <dbl>, v_ess_bulk <dbl>, v_ess_tail <dbl>
+    ## # ℹ 7 more variables: c_ess_tail <dbl>, v_upper <dbl>, v_effect <dbl>,
+    ## #   v_lower <dbl>, v_rhat <dbl>, v_ess_bulk <dbl>, v_ess_tail <dbl>
 
 #### Nested Random Effects
 
@@ -629,6 +803,7 @@ subjects and subjects nested within batches, you can include multiple
 grouping variables. Here `group2__` is nested within `group__`.
 
 ``` r
+
 res = 
   seurat_obj |>
   sccomp_estimate(
@@ -639,6 +814,11 @@ res =
       cores = 1, verbose = FALSE,
       max_sampling_iterations = 2000
     )
+```
+
+    ## Warning: Dropping 'draws_df' class as required metadata was removed.
+
+``` r
 
 res
 ```
@@ -661,29 +841,29 @@ res
     ##   scale reduction factor on split chains (at convergence, R_k_hat = 1).
     ## 
     ## # A tibble: 300 × 15
-    ##    cell_group parameter        factor c_lower c_effect c_upper c_rhat c_ess_bulk
-    ##    <chr>      <chr>            <chr>    <dbl>    <dbl>   <dbl>  <dbl>      <dbl>
-    ##  1 B immature (Intercept)      NA      0.431    0.787   1.28     1.02      111. 
-    ##  2 B immature typehealthy      type    0.742    1.18    1.67     1.01      102. 
-    ##  3 B immature (Intercept)___G… NA     -0.192    0.0881  0.494    1.02       74.6
-    ##  4 B immature typehealthy___G… NA     -0.162    0.0794  0.501    1.00      114. 
-    ##  5 B immature (Intercept)___G… NA     -0.191    0.0518  0.378    1.00      139. 
-    ##  6 B immature typehealthy___G… NA     -0.184    0.0498  0.366    1.02      131. 
-    ##  7 B immature (Intercept)___G… NA     -0.0958   0.209   0.625    1.01       80.2
-    ##  8 B immature (Intercept)___G… NA     -0.788   -0.274   0.0160   1.02       77.7
-    ##  9 B immature (Intercept)___G… NA     -0.432   -0.101   0.129    1.04       98.3
-    ## 10 B immature (Intercept)___G… NA     -0.0276   0.231   0.598    1.00       84.1
+    ##    cell_group        parameter factor c_lower c_effect c_upper c_rhat c_ess_bulk
+    ##    <chr>             <chr>     <chr>    <dbl>    <dbl>   <dbl>  <dbl>      <dbl>
+    ##  1 B immature        (Interce… NA       0.482    0.867  1.27     1.01       97.1
+    ##  2 B immature        typeheal… type     0.799    1.24   1.67     1.00       72.8
+    ##  3 B mem             (Interce… NA      -1.08    -0.502 -0.0646   1.01       79.7
+    ##  4 B mem             typeheal… type     0.858    1.42   2.04     1.01       67.8
+    ##  5 CD4 cm high cyto… (Interce… NA      -1.11    -0.671 -0.228    1.02      108. 
+    ##  6 CD4 cm high cyto… typeheal… type    -2.22    -1.76  -1.29     1.01       98.6
+    ##  7 CD4 cm ribosome   (Interce… NA      -0.279    0.142  0.622    1.02       85.7
+    ##  8 CD4 cm ribosome   typeheal… type    -1.56    -0.836 -0.343    1.00       91.2
+    ##  9 CD4 cm S100A4     (Interce… NA       1.18     1.53   1.87     1.01       77.8
+    ## 10 CD4 cm S100A4     typeheal… type     0.479    0.883  1.26     1.01      103. 
     ## # ℹ 290 more rows
-    ## # ℹ 7 more variables: c_ess_tail <dbl>, v_lower <dbl>, v_effect <dbl>,
-    ## #   v_upper <dbl>, v_rhat <dbl>, v_ess_bulk <dbl>, v_ess_tail <dbl>
+    ## # ℹ 7 more variables: c_ess_tail <dbl>, v_upper <dbl>, v_effect <dbl>,
+    ## #   v_lower <dbl>, v_rhat <dbl>, v_ess_bulk <dbl>, v_ess_tail <dbl>
 
 ### Result Interpretation and Communication
 
 The estimated effects are expressed in the unconstrained space of the
 parameters, similar to differential expression analysis that expresses
 changes in terms of log fold change. However, for differences in
-proportion, logit fold change must be used, which is harder to interpret
-and understand.
+proportion, centered log-ratio fold change must be used, which is harder
+to interpret and understand.
 
 Therefore, we provide a more intuitive proportional fold change that can
 be more easily understood. However, these cannot be used to infer
@@ -700,6 +880,7 @@ In the case of a categorical variable, the starting and ending points
 are categories.
 
 ``` r
+
 res |> 
    sccomp_proportional_fold_change(
      formula_composition = ~  type,
@@ -711,26 +892,28 @@ res |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 0.083 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
     ## # A tibble: 30 × 2
     ##    cell_group           statement                                
     ##    <chr>                <glue>                                   
-    ##  1 B immature           2-fold decrease (from 0.1025 to 0.0508)  
-    ##  2 B mem                2.3-fold decrease (from 0.0331 to 0.0146)
-    ##  3 CD4 cm high cytokine 7.8-fold increase (from 0.0016 to 0.0124)
-    ##  4 CD4 cm ribosome      3.5-fold increase (from 0.0075 to 0.0261)
-    ##  5 CD4 cm S100A4        1.6-fold decrease (from 0.1592 to 0.1016)
-    ##  6 CD4 em high cytokine 4.8-fold increase (from 0.0023 to 0.0109)
-    ##  7 CD4 naive            1.5-fold decrease (from 0.1137 to 0.0774)
-    ##  8 CD4 ribosome         3-fold decrease (from 0.0868 to 0.0288)  
-    ##  9 CD8 em 1             1.2-fold increase (from 0.0491 to 0.06)  
-    ## 10 CD8 em 2             3.5-fold increase (from 0.0062 to 0.0218)
+    ##  1 B immature           2.1-fold decrease (from 0.1075 to 0.0508)
+    ##  2 B mem                2.5-fold decrease (from 0.0325 to 0.0132)
+    ##  3 CD4 cm high cytokine 9.3-fold increase (from 0.0012 to 0.0109)
+    ##  4 CD4 cm ribosome      3.7-fold increase (from 0.0067 to 0.0247)
+    ##  5 CD4 cm S100A4        1.5-fold decrease (from 0.1442 to 0.098) 
+    ##  6 CD4 em high cytokine 4.8-fold increase (from 0.0019 to 0.0092)
+    ##  7 CD4 naive            1.4-fold decrease (from 0.1198 to 0.0859)
+    ##  8 CD4 ribosome         3.2-fold decrease (from 0.0886 to 0.0274)
+    ##  9 CD8 em 1             1.3-fold increase (from 0.0471 to 0.0597)
+    ## 10 CD8 em 2             4.1-fold increase (from 0.0047 to 0.019) 
     ## # ℹ 20 more rows
 
 ### Contrasts Analysis
 
 ``` r
+
 seurat_obj |>
   sccomp_estimate( 
     formula_composition = ~ 0 + type, 
@@ -762,16 +945,16 @@ seurat_obj |>
     ## # A tibble: 60 × 11
     ##    cell_group   parameter factor c_lower c_effect c_upper   c_pH0   c_FDR c_rhat
     ##    <chr>        <chr>     <chr>    <dbl>    <dbl>   <dbl>   <dbl>   <dbl>  <dbl>
-    ##  1 B immature   typecanc… NA      -1.89    -1.33   -0.820 0       0           NA
-    ##  2 B immature   typeheal… NA       0.820    1.33    1.89  0       0           NA
-    ##  3 B mem        typecanc… NA      -2.26    -1.65   -1.11  0       0           NA
-    ##  4 B mem        typeheal… NA       1.11     1.65    2.26  0       0           NA
-    ##  5 CD4 cm S100… typecanc… NA      -1.47    -0.991  -0.503 5.00e-4 8.33e-5     NA
-    ##  6 CD4 cm S100… typeheal… NA       0.503    0.991   1.47  5.00e-4 8.33e-5     NA
-    ##  7 CD4 cm high… typecanc… NA       0.969    1.58    2.17  0       0           NA
-    ##  8 CD4 cm high… typeheal… NA      -2.17    -1.58   -0.969 0       0           NA
-    ##  9 CD4 cm ribo… typecanc… NA       0.362    0.948   1.54  1.50e-3 4.50e-4     NA
-    ## 10 CD4 cm ribo… typeheal… NA      -1.54    -0.948  -0.362 1.50e-3 4.50e-4     NA
+    ##  1 B immature   typecanc… NA      -1.96     -1.43  -0.880 0       0         1.00
+    ##  2 B immature   typeheal… NA       0.880     1.43   1.96  0       0         1.00
+    ##  3 B mem        typecanc… NA      -2.37     -1.79  -1.18  0       0         1.00
+    ##  4 B mem        typeheal… NA       1.18      1.79   2.37  0       0         1.00
+    ##  5 CD4 cm S100… typecanc… NA      -1.49     -1.05  -0.594 0       0         1.00
+    ##  6 CD4 cm S100… typeheal… NA       0.594     1.05   1.49  0       0         1.00
+    ##  7 CD4 cm high… typecanc… NA       1.19      1.92   2.61  0       0         1.01
+    ##  8 CD4 cm high… typeheal… NA      -2.61     -1.92  -1.19  0       0         1.01
+    ##  9 CD4 cm ribo… typecanc… NA       0.408     1.01   1.59  0.00150 3.75e-4   1.00
+    ## 10 CD4 cm ribo… typeheal… NA      -1.59     -1.01  -0.408 0.00150 3.75e-4   1.00
     ## # ℹ 50 more rows
     ## # ℹ 2 more variables: c_ess_bulk <dbl>, c_ess_tail <dbl>
 
@@ -792,6 +975,7 @@ In this case, -79.9 / 11.5 = -6.9, therefore we can conclude that model
 one, the one with factor association, is better than model two.
 
 ``` r
+
 library(loo)
 
 # Fit first model
@@ -803,7 +987,7 @@ model_with_factor_association =
     cell_group = "cell_group", 
     inference_method = "hmc",
     enable_loo = TRUE,
-    cleanup_draw_files = FALSE,
+    portable = FALSE,
     verbose = FALSE,
     max_sampling_iterations = 2000
   )
@@ -817,7 +1001,7 @@ model_without_association =
     cell_group = "cell_group", 
     inference_method = "hmc",
     enable_loo = TRUE,
-    cleanup_draw_files = FALSE,
+    portable = FALSE,
     verbose = FALSE,
     max_sampling_iterations = 2000
   )
@@ -829,9 +1013,9 @@ loo_compare(
 )
 ```
 
-    ##        elpd_diff se_diff
-    ## model1   0.0       0.0  
-    ## model2 -80.4      10.6
+    ##   model elpd_diff se_diff p_worse diag_diff      diag_elpd
+    ##  model1       0.0     0.0      NA           9 k_psis > 0.7
+    ##  model2     -78.3    11.1    1.00           7 k_psis > 0.7
 
 ### Differential Variability Analysis
 
@@ -839,6 +1023,7 @@ We can model the cell-group variability also dependent on the type, and
 so test differences in variability
 
 ``` r
+
 res = 
   seurat_obj |>
   sccomp_estimate( 
@@ -873,31 +1058,38 @@ res
     ## # A tibble: 60 × 15
     ##    cell_group        parameter factor c_lower c_effect c_upper c_rhat c_ess_bulk
     ##    <chr>             <chr>     <chr>    <dbl>    <dbl>   <dbl>  <dbl>      <dbl>
-    ##  1 B immature        (Interce… NA      0.508     0.818   1.12   1.000     1790. 
-    ##  2 B immature        typeheal… type    1.04      1.39    1.74   1.000     1497. 
-    ##  3 B mem             (Interce… NA     -1.05     -0.681  -0.337  1.000      356. 
-    ##  4 B mem             typeheal… type    1.21      1.61    2.02   1.000      441. 
-    ##  5 CD4 cm S100A4     (Interce… NA      1.45      1.71    1.98   1.00      1801. 
-    ##  6 CD4 cm S100A4     typeheal… type    0.599     0.896   1.18   1.00       587. 
-    ##  7 CD4 cm high cyto… (Interce… NA     -0.984    -0.594  -0.199  1.00      1828. 
-    ##  8 CD4 cm high cyto… typeheal… type   -1.92     -1.23   -0.584  1.00        88.4
-    ##  9 CD4 cm ribosome   (Interce… NA     -0.0718    0.301   0.682  1.000     1981. 
-    ## 10 CD4 cm ribosome   typeheal… type   -1.35     -0.925  -0.496  1.00      1426. 
+    ##  1 B immature        (Interce… NA      0.558     0.862   1.16   1.00      1395. 
+    ##  2 B immature        typeheal… type    1.04      1.39    1.73   1.00       581. 
+    ##  3 B mem             (Interce… NA     -1.09     -0.724  -0.380  1.00       290. 
+    ##  4 B mem             typeheal… type    1.31      1.72    2.16   1.00       234. 
+    ##  5 CD4 cm high cyto… (Interce… NA     -1.03     -0.649  -0.279  1.000     1266. 
+    ##  6 CD4 cm high cyto… typeheal… type   -2.17     -1.59   -0.915  1.01        79.2
+    ##  7 CD4 cm ribosome   (Interce… NA     -0.0467    0.304   0.657  1.00      1624. 
+    ##  8 CD4 cm ribosome   typeheal… type   -1.31     -0.905  -0.493  1.000      630. 
+    ##  9 CD4 cm S100A4     (Interce… NA      1.49      1.76    2.00   1.000      688. 
+    ## 10 CD4 cm S100A4     typeheal… type    0.597     0.889   1.16   1.000      330. 
     ## # ℹ 50 more rows
-    ## # ℹ 7 more variables: c_ess_tail <dbl>, v_lower <dbl>, v_effect <dbl>,
-    ## #   v_upper <dbl>, v_rhat <dbl>, v_ess_bulk <dbl>, v_ess_tail <dbl>
+    ## # ℹ 7 more variables: c_ess_tail <dbl>, v_upper <dbl>, v_effect <dbl>,
+    ## #   v_lower <dbl>, v_rhat <dbl>, v_ess_bulk <dbl>, v_ess_tail <dbl>
 
 **Plot 1D significance plot**
 
 ``` r
+
 plots = res |> sccomp_test() |> plot()
 ```
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
+    ## Chain 1  Elapsed Time: 0.09 seconds (Generated Quantities) 
     ## Chain 1 finished in 0.0 seconds.
 
+    ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
+    ## generated_proportions), : Ignoring unknown parameters:
+    ## `median.linewidth`
+
 ``` r
+
 plots$credible_intervals_1D
 ```
 
@@ -918,8 +1110,41 @@ the composition and variability effects should be generally
 uncorrelated.
 
 ``` r
+
 plots$credible_intervals_2D
 ```
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
+
+    ## Warning in min(x): no non-missing arguments to min; returning Inf
+
+    ## Warning in max(x): no non-missing arguments to max; returning -Inf
 
 ![](introduction_files/figure-html/plot-2d-significance-1.png)
 
@@ -944,6 +1169,7 @@ first cell type. We can see that it has converged and is negative with
 probability 1.
 
 ``` r
+
 library(cmdstanr)
 library(posterior)
 library(bayesplot)
@@ -961,16 +1187,17 @@ mcmc_trace(draws, pars = "beta[2,1]") + theme_bw()
 ![](introduction_files/figure-html/mcmc-traceplot-1.png)
 
 ``` r
+
 sessionInfo()
 ```
 
-    ## R version 4.5.2 (2025-10-31)
+    ## R version 4.6.2 (2026-10-29)
     ## Platform: x86_64-pc-linux-gnu
-    ## Running under: Ubuntu 24.04.3 LTS
+    ## Running under: Ubuntu 26.04.1 LTS
     ## 
     ## Matrix products: default
     ## BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-    ## LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+    ## LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
     ## 
     ## locale:
     ##  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
@@ -985,55 +1212,59 @@ sessionInfo()
     ## [1] stats     graphics  grDevices utils     datasets  methods   base     
     ## 
     ## other attached packages:
-    ##  [1] bayesplot_1.14.0  posterior_1.6.1   cmdstanr_0.9.0    loo_2.8.0        
-    ##  [5] tidyr_1.3.1       forcats_1.0.1     ggplot2_4.0.1     sccomp_2.1.22    
-    ##  [9] instantiate_0.2.3 dplyr_1.1.4      
+    ##  [1] bayesplot_1.17.0.9000 posterior_1.8.1       cmdstanr_0.9.0       
+    ##  [4] loo_2.10.1.9000       tidyr_1.3.2           forcats_1.0.1        
+    ##  [7] ggplot2_4.0.5         sccomp_2.5.6          instantiate_0.2.4    
+    ## [10] dplyr_1.2.1          
     ## 
     ## loaded via a namespace (and not attached):
-    ##  [1] tidyselect_1.2.1            farver_2.1.2               
-    ##  [3] S7_0.2.1                    fastmap_1.2.0              
-    ##  [5] SingleCellExperiment_1.32.0 tensorA_0.36.2.1           
-    ##  [7] dotCall64_1.2               digest_0.6.39              
-    ##  [9] lifecycle_1.0.4             SeuratObject_5.2.0         
-    ## [11] processx_3.8.6              magrittr_2.0.4             
-    ## [13] compiler_4.5.2              rlang_1.1.6                
-    ## [15] sass_0.4.10                 tools_4.5.2                
-    ## [17] utf8_1.2.6                  yaml_2.3.10                
-    ## [19] data.table_1.17.8           knitr_1.50                 
-    ## [21] labeling_0.4.3              S4Arrays_1.10.0            
-    ## [23] htmlwidgets_1.6.4           sp_2.2-0                   
-    ## [25] DelayedArray_0.36.0         plyr_1.8.9                 
-    ## [27] RColorBrewer_1.1-3          abind_1.4-8                
-    ## [29] withr_3.0.2                 purrr_1.2.0                
-    ## [31] BiocGenerics_0.56.0         desc_1.4.3                 
-    ## [33] grid_4.5.2                  stats4_4.5.2               
-    ## [35] future_1.68.0               progressr_0.18.0           
-    ## [37] globals_0.18.0              scales_1.4.0               
-    ## [39] SummarizedExperiment_1.40.0 cli_3.6.5                  
-    ## [41] rmarkdown_2.30              crayon_1.5.3               
-    ## [43] ragg_1.5.0                  generics_0.1.4             
-    ## [45] future.apply_1.20.0         reshape2_1.4.5             
-    ## [47] tzdb_0.5.0                  cachem_1.1.0               
-    ## [49] stringr_1.6.0               parallel_4.5.2             
-    ## [51] XVector_0.50.0              matrixStats_1.5.0          
-    ## [53] vctrs_0.6.5                 Matrix_1.7-4               
-    ## [55] jsonlite_2.0.0              callr_3.7.6                
-    ## [57] IRanges_2.44.0              hms_1.1.4                  
-    ## [59] patchwork_1.3.2             S4Vectors_0.48.0           
-    ## [61] ggrepel_0.9.6               listenv_0.10.0             
-    ## [63] systemfonts_1.3.1           jquerylib_0.1.4            
-    ## [65] spam_2.11-1                 parallelly_1.45.1          
-    ## [67] glue_1.8.0                  pkgdown_2.2.0              
-    ## [69] codetools_0.2-20            ps_1.9.1                   
-    ## [71] distributional_0.5.0        stringi_1.8.7              
-    ## [73] gtable_0.3.6                GenomicRanges_1.62.0       
-    ## [75] tibble_3.3.0                pillar_1.11.1              
-    ## [77] htmltools_0.5.8.1           Seqinfo_1.0.0              
-    ## [79] R6_2.6.1                    textshaping_1.0.4          
-    ## [81] evaluate_1.0.5              lattice_0.22-7             
-    ## [83] Biobase_2.70.0              readr_2.1.6                
-    ## [85] backports_1.5.0             bslib_0.9.0                
-    ## [87] Rcpp_1.1.0                  SparseArray_1.10.3         
-    ## [89] checkmate_2.3.3             xfun_0.54                  
-    ## [91] fs_1.6.6                    MatrixGenerics_1.22.0      
-    ## [93] prettydoc_0.4.1             pkgconfig_2.0.3
+    ##  [1] rlang_1.3.0                 magrittr_2.0.5             
+    ##  [3] otel_0.3.0                  matrixStats_1.5.0          
+    ##  [5] compiler_4.6.2              mgcv_1.9-4                 
+    ##  [7] reshape2_1.4.5              systemfonts_1.3.5          
+    ##  [9] callr_3.8.0                 vctrs_0.7.3                
+    ## [11] stringr_1.6.0               pkgconfig_2.0.3            
+    ## [13] crayon_1.5.3                fastmap_1.2.0              
+    ## [15] backports_1.5.1             XVector_0.54.0             
+    ## [17] labeling_0.4.3              utf8_1.2.6                 
+    ## [19] rmarkdown_2.32              tzdb_0.5.0                 
+    ## [21] ps_1.9.3                    ragg_1.6.0                 
+    ## [23] purrr_1.2.2                 xfun_0.63                  
+    ## [25] cachem_1.1.0                jsonlite_2.0.0             
+    ## [27] DelayedArray_0.40.0         parallel_4.6.2             
+    ## [29] R6_2.6.1                    bslib_0.12.0               
+    ## [31] stringi_1.8.9               RColorBrewer_1.1-3         
+    ## [33] parallelly_1.50.0           GenomicRanges_1.66.0       
+    ## [35] jquerylib_0.1.4             Rcpp_1.1.2                 
+    ## [37] Seqinfo_1.4.0               SummarizedExperiment_1.44.0
+    ## [39] knitr_1.52                  future.apply_1.21.0        
+    ## [41] readr_2.2.0                 IRanges_2.48.0             
+    ## [43] Matrix_1.7-6                splines_4.6.2              
+    ## [45] tidyselect_1.2.1            abind_1.4-8                
+    ## [47] yaml_2.3.12                 codetools_0.2-20           
+    ## [49] processx_3.10.0             listenv_1.1.0              
+    ## [51] plyr_1.8.9                  lattice_0.23-1             
+    ## [53] tibble_3.3.1                Biobase_2.74.1             
+    ## [55] withr_3.0.3                 S7_1.0.1                   
+    ## [57] evaluate_1.0.5              future_1.83.0              
+    ## [59] desc_1.4.3                  pillar_1.11.1              
+    ## [61] MatrixGenerics_1.26.0       tensorA_0.36.2.1           
+    ## [63] checkmate_2.3.4             stats4_4.6.2               
+    ## [65] distributional_0.9.0        generics_0.1.4             
+    ## [67] sp_2.2-4                    S4Vectors_0.52.1           
+    ## [69] hms_1.1.4                   scales_1.4.0               
+    ## [71] globals_0.20.0              glue_1.8.1                 
+    ## [73] tools_4.6.2                 data.table_1.18.6.1        
+    ## [75] ggside_0.4.1                fs_2.1.0                   
+    ## [77] dotCall64_1.2               grid_4.6.2                 
+    ## [79] SingleCellExperiment_1.36.0 nlme_3.1-171               
+    ## [81] patchwork_1.3.2             cli_3.6.6                  
+    ## [83] textshaping_1.1.0           spam_2.11-4                
+    ## [85] S4Arrays_1.14.0             gtable_0.3.6               
+    ## [87] sass_0.5.0                  digest_0.6.39              
+    ## [89] progressr_1.1.0             BiocGenerics_0.60.1        
+    ## [91] SparseArray_1.14.0          ggrepel_0.9.8              
+    ## [93] htmlwidgets_1.6.4           SeuratObject_5.4.0         
+    ## [95] farver_2.1.2                htmltools_0.5.9            
+    ## [97] pkgdown_2.2.1               lifecycle_1.0.5            
+    ## [99] prettydoc_0.4.1

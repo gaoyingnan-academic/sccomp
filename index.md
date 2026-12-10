@@ -1,4 +1,4 @@
-# ![](inst/logo-01.png)
+# ![](reference/figures/logo-01.png)
 
 sccomp: Differential Composition and Variability Analysis for
 Single-Cell Data ================ Stefano Mangiola 2025-07-18
@@ -17,7 +17,7 @@ variability analyses capable of jointly modelling data count
 distribution, compositionality, group-specific variability, and
 proportion mean-variability association, while being robust to outliers.
 
-![](inst/cartoon_methods.png)
+![](reference/figures/cartoon_methods.png)
 
 ### Comprehensive Method Comparison
 
@@ -31,19 +31,19 @@ proportion mean-variability association, while being robust to outliers.
 - **VII** Mixed effect modelling
 - **VIII** Removal unwanted effects
 
-| Method           | Year | Model                         | I   | II  | III | IV  | V   | VI  | VII | VIII |
-|------------------|------|-------------------------------|-----|-----|-----|-----|-----|-----|-----|------|
-| **sccomp**       | 2023 | Sum-constrained Beta-binomial | ●   | ●   | ●   | ●   | ●   | ●   | ●   | ●    |
-| **scCODA**       | 2021 | Dirichlet-multinomial         | ●   | ●   |     |     |     |     |     |      |
-| **quasi-binom.** | 2021 | Quasi-binomial                | ●   |     | ●   |     |     |     |     |      |
-| **rlm**          | 2021 | Robust-log-linear             |     | ●   |     |     | ●   |     |     |      |
-| **propeller**    | 2021 | Logit-linear + limma          |     | ●   | ●   | ●   |     |     |     |      |
-| **ANCOM-BC**     | 2020 | Log-linear                    |     | ●   | ●   |     |     |     |     |      |
-| **corncob**      | 2020 | Beta-binomial                 | ●   |     | ●   |     |     |     |     |      |
-| **scDC**         | 2019 | Log-linear                    |     | ●   | ●   |     |     |     |     |      |
-| **dmbvs**        | 2017 | Dirichlet-multinomial         | ●   | ●   |     |     |     |     |     |      |
-| **MixMC**        | 2016 | Zero-inflated Log-linear      |     | ●   | ●   |     |     |     |     |      |
-| **ALDEx2**       | 2014 | Dirichlet-multinomial         | ●   | ●   |     |     |     |     |     |      |
+| Method | Year | Model | I | II | III | IV | V | VI | VII | VIII |
+|----|----|----|----|----|----|----|----|----|----|----|
+| **sccomp** | 2023 | Sum-constrained Beta-binomial | ● | ● | ● | ● | ● | ● | ● | ● |
+| **scCODA** | 2021 | Dirichlet-multinomial | ● | ● |  |  |  |  |  |  |
+| **quasi-binom.** | 2021 | Quasi-binomial | ● |  | ● |  |  |  |  |  |
+| **rlm** | 2021 | Robust-log-linear |  | ● |  |  | ● |  |  |  |
+| **propeller** | 2021 | Logit-linear + limma |  | ● | ● | ● |  |  |  |  |
+| **ANCOM-BC** | 2020 | Log-linear |  | ● | ● |  |  |  |  |  |
+| **corncob** | 2020 | Beta-binomial | ● |  | ● |  |  |  |  |  |
+| **scDC** | 2019 | Log-linear |  | ● | ● |  |  |  |  |  |
+| **dmbvs** | 2017 | Dirichlet-multinomial | ● | ● |  |  |  |  |  |  |
+| **MixMC** | 2016 | Zero-inflated Log-linear |  | ● | ● |  |  |  |  |  |
+| **ALDEx2** | 2014 | Dirichlet-multinomial | ● | ● |  |  |  |  |  |  |
 
 ### Scientific Citation
 
@@ -76,6 +76,7 @@ forgot).
 **Bioconductor**
 
 ``` r
+
 if (!requireNamespace("BiocManager")) install.packages("BiocManager")
 
 # Step 1
@@ -92,6 +93,7 @@ cmdstanr::install_cmdstan()
 **Github**
 
 ``` r
+
 # Step 1
 devtools::install_github("MangiolaLaboratory/sccomp")
 
@@ -103,21 +105,71 @@ cmdstanr::check_cmdstan_toolchain(fix = TRUE) # Just checking system setting
 cmdstanr::install_cmdstan()
 ```
 
+### Server special requirements: Restricted or read-only environments
+
+`sccomp` needs to write files to disk (compiled Stan models, draw
+files). On shared servers or restricted environments:
+
+1.  **Prefer installing locally** – Install sccomp in a user-writable R
+    library (e.g. `~/R/x86_64-pc-linux-gnu-library/4.x`) so it can use
+    the default cache `~/.sccomp_models`.
+2.  **Or request write access** – Ask your system administrator for
+    permission to write in your user directories
+    (e.g. `~/.sccomp_models`).
+
+If your administrator has pre-compiled models in a shared directory
+(e.g. `/opt/sccomp_models`), you can point sccomp to that cache
+**before** calling any sccomp function:
+
+``` r
+
+library(sccomp)
+
+cache_stan_model_dir <- "/opt/sccomp_models"
+
+# Set the cache directory before any sccomp call (sccomp_boxplot, sccomp_estimate, etc.
+# use internal functions that check this cache)
+utils::assignInNamespace("sccomp_stan_models_cache_dir", cache_stan_model_dir, ns = "sccomp")
+
+# Now run your analysis
+sccomp_result <- 
+  counts_obj |>
+  sccomp_estimate(formula_composition = ~ type, sample = "sample", cell_group = "cell_group", 
+                  abundance = "count", cores = 1) |>
+  sccomp_test()
+
+sccomp_result |> sccomp_boxplot(factor = "type")
+```
+
+Alternatively, pass `cache_stan_model` explicitly in each call:
+
+``` r
+
+sccomp_result <- 
+  counts_obj |>
+  sccomp_estimate(..., cache_stan_model = "/opt/sccomp_models") |>
+  sccomp_remove_outliers(cache_stan_model = "/opt/sccomp_models") |>
+  sccomp_test()
+
+sccomp_result |> sccomp_boxplot(factor = "type", cache_stan_model = "/opt/sccomp_models")
+```
+
 ## Core Functions
 
-| Function                         | Description                                                                                                                 |
-|----------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
-| `sccomp_estimate`                | Fit the model onto the data, and estimate the coefficients                                                                  |
-| `sccomp_remove_outliers`         | Identify outliers probabilistically based on the model fit, and exclude them from the estimation                            |
-| `sccomp_test`                    | Calculate the probability that the coefficients are outside the H0 interval (i.e. test_composition_above_logit_fold_change) |
-| `sccomp_replicate`               | Simulate data from the model, or part of the model                                                                          |
-| `sccomp_predict`                 | Predicts proportions, based on the model, or part of the model                                                              |
-| `sccomp_remove_unwanted_effects` | Removes the variability for unwanted factors                                                                                |
-| `plot`                           | Plots summary plots to assess significance                                                                                  |
+| Function | Description |
+|----|----|
+| `sccomp_estimate` | Fit the model onto the data, and estimate the coefficients |
+| `sccomp_remove_outliers` | Identify outliers probabilistically based on the model fit, and exclude them from the estimation |
+| `sccomp_test` | Calculate the probability that the coefficients are outside the H0 interval (i.e. test_composition_above_CLR_fold_change) |
+| `sccomp_replicate` | Simulate data from the model, or part of the model |
+| `sccomp_predict` | Predicts proportions, based on the model, or part of the model |
+| `sccomp_remove_unwanted_effects` | Removes the variability for unwanted factors |
+| `plot` | Plots summary plots to assess significance |
 
 # Analysis Tutorial
 
 ``` r
+
 library(dplyr)
 library(sccomp)
 library(ggplot2)
@@ -137,6 +189,7 @@ formula_variability is set).
 ### From Seurat, SingleCellExperiment, metadata objects
 
 ``` r
+
 sccomp_result = 
   sce_obj |>
   sccomp_estimate( 
@@ -152,6 +205,7 @@ sccomp_result =
 ### From counts
 
 ``` r
+
 sccomp_result = 
   counts_obj |>
   sccomp_estimate( 
@@ -198,6 +252,7 @@ The output is a tibble containing the **Following columns**
 - `count_data` - Nested input count data.
 
 ``` r
+
 sccomp_result
 ```
 
@@ -244,6 +299,7 @@ sccomp_result
 the estimation.
 
 ``` r
+
 sccomp_result = 
   counts_obj |>
   sccomp_estimate( 
@@ -280,6 +336,7 @@ covariate present in formula_composition. The colour coding represents
 the significant associations for composition and/or variability.
 
 ``` r
+
 sccomp_result |> 
   sccomp_boxplot(factor = "type")
 ```
@@ -290,13 +347,14 @@ sccomp_result |>
 ## Chain 1 finished in 0.0 seconds.
 ```
 
-![](inst/figures/unnamed-chunk-8-1.png)
+![](reference/figures/unnamed-chunk-8-1.png)
 
 You can plot proportions adjusted for unwanted effects. This is helpful
 especially for complex models, where multiple factors can significantly
 impact the proportions.
 
 ``` r
+
 sccomp_result |> 
   sccomp_boxplot(factor = "type", remove_unwanted_effects = TRUE)
 ```
@@ -315,7 +373,7 @@ sccomp_result |>
 ## Chain 1 finished in 0.0 seconds.
 ```
 
-![](inst/figures/unnamed-chunk-9-1.png)
+![](reference/figures/unnamed-chunk-9-1.png)
 
 A plot of estimates of differential composition (c\_) on the x-axis and
 differential variability (v\_) on the y-axis. The error bars represent
@@ -325,11 +383,12 @@ significant if it exceeds the minimal effect according to the 95%
 credible interval. Facets represent the covariates in the model.
 
 ``` r
+
 sccomp_result |> 
-  plot_1D_intervals()
+  sccomp_plot_intervals_1D()
 ```
 
-![](inst/figures/unnamed-chunk-10-1.png)
+![](reference/figures/unnamed-chunk-10-1.png)
 
 We can plot the relationship between abundance and variability. As we
 can see below, they are positively correlated. sccomp models this
@@ -338,15 +397,17 @@ abundance and the variability. This shrinkage is adaptive as it is
 modelled jointly, thanks to Bayesian inference.
 
 ``` r
+
 sccomp_result |> 
-  plot_2D_intervals()
+  sccomp_plot_intervals_2D()
 ```
 
-![](inst/figures/unnamed-chunk-11-1.png)
+![](reference/figures/unnamed-chunk-11-1.png)
 
 You can produce the series of plots calling the `plot` method.
 
 ``` r
+
 sccomp_result |> plot() 
 ```
 
@@ -365,6 +426,7 @@ precision threshold (e.g., deconvolution), zeros are converted to the
 smallest non-zero value.
 
 ``` r
+
 sccomp_result = 
   counts_obj |>
   sccomp_estimate( 
@@ -383,6 +445,7 @@ sccomp_result =
 have a continuous and binary covariate.
 
 ``` r
+
 res =
     seurat_obj |>
     sccomp_estimate(
@@ -451,6 +514,7 @@ variability).
 Here is the input data
 
 ``` r
+
 seurat_obj[[]] |> as_tibble()
 ```
 
@@ -473,6 +537,7 @@ seurat_obj[[]] |> as_tibble()
 ```
 
 ``` r
+
 res = 
   seurat_obj |>
   sccomp_estimate( 
@@ -527,6 +592,7 @@ res
 `sccomp` can model random slopes. We provide an example below.
 
 ``` r
+
 res = 
   seurat_obj |>
   sccomp_estimate(
@@ -583,6 +649,7 @@ subjects and subjects nested within batches, you can include multiple
 grouping variables. Here `group2__` is nested within `group__`.
 
 ``` r
+
 res = 
   seurat_obj |>
   sccomp_estimate(
@@ -637,8 +704,8 @@ res
 The estimated effects are expressed in the unconstrained space of the
 parameters, similar to differential expression analysis that expresses
 changes in terms of log fold change. However, for differences in
-proportion, logit fold change must be used, which is harder to interpret
-and understand.
+proportion, centered log-ratio fold change must be used, which is harder
+to interpret and understand.
 
 Therefore, we provide a more intuitive proportional fold change that can
 be more easily understood. However, these cannot be used to infer
@@ -655,6 +722,7 @@ In the case of a categorical variable, the starting and ending points
 are categories.
 
 ``` r
+
 res |> 
    sccomp_proportional_fold_change(
      formula_composition = ~  type,
@@ -688,6 +756,7 @@ res |>
 ## Contrasts Analysis
 
 ``` r
+
 seurat_obj |>
   sccomp_estimate( 
     formula_composition = ~ 0 + type, 
@@ -750,6 +819,7 @@ In this case, -79.9 / 11.5 = -6.9, therefore we can conclude that model
 one, the one with factor association, is better than model two.
 
 ``` r
+
 library(loo)
 
 # Fit first model
@@ -795,6 +865,7 @@ We can model the cell-group variability also dependent on the type, and
 so test differences in variability
 
 ``` r
+
 res = 
   seurat_obj |>
   sccomp_estimate( 
@@ -847,6 +918,7 @@ res
 **Plot 1D significance plot**
 
 ``` r
+
 plots = res |> sccomp_test() |> plot()
 ```
 
@@ -857,10 +929,11 @@ plots = res |> sccomp_test() |> plot()
 ```
 
 ``` r
+
 plots$credible_intervals_1D
 ```
 
-![](inst/figures/unnamed-chunk-23-1.png)
+![](reference/figures/unnamed-chunk-23-1.png)
 
 **Plot 2D significance plot** Data points are cell groups. Error bars
 are the 95% credible interval. The dashed lines represent the default
@@ -877,10 +950,11 @@ the composition and variability effects should be generally
 uncorrelated.
 
 ``` r
+
 plots$credible_intervals_2D
 ```
 
-![](inst/figures/unnamed-chunk-24-1.png)
+![](reference/figures/unnamed-chunk-24-1.png)
 
 # Recommended Settings for Different Data Types
 
@@ -903,6 +977,7 @@ first cell type. We can see that it has converged and is negative with
 probability 1.
 
 ``` r
+
 library(cmdstanr)
 library(posterior)
 library(bayesplot)
@@ -917,9 +992,10 @@ draws <- as_draws_array(fit$draws("beta[2,1]"))
 mcmc_trace(draws, pars = "beta[2,1]") + theme_bw()
 ```
 
-![](inst/figures/unnamed-chunk-25-1.png)
+![](reference/figures/unnamed-chunk-25-1.png)
 
 ``` r
+
 sessionInfo()
 ```
 
