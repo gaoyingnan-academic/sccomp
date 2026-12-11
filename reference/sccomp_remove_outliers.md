@@ -425,7 +425,7 @@ print("cmdstanr is needed to run this example.")
 #> Loading model from cache...
 #> Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
 #> 
-#> Chain 1  Elapsed Time: 4.327 seconds (Generated Quantities) 
+#> Chain 1  Elapsed Time: 4.33 seconds (Generated Quantities) 
 #> Chain 1 finished in 0.0 seconds.
 #> sccomp says: outlier identification - step 1/2
 #> Loading model from cache...
@@ -632,7 +632,7 @@ print("cmdstanr is needed to run this example.")
 #> Finished in  23.8 seconds.
 #> Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
 #> 
-#> Chain 1  Elapsed Time: 21.83 seconds (Generated Quantities) 
+#> Chain 1  Elapsed Time: 21.559 seconds (Generated Quantities) 
 #> Chain 1 finished in 0.0 seconds.
 #> sccomp says: outlier-free model fitting - step 2/2
 #> sccomp says: model design matrices
@@ -840,7 +840,7 @@ print("cmdstanr is needed to run this example.")
 #> Path [50] : Iter      log prob        ||dx||      ||grad||     alpha      alpha0      # evals       ELBO    Best ELBO        Notes  
 #>              76      -4.254e+05      9.377e-03   1.834e-01    1.000e+00  1.000e+00      5111 -3.289e+03 -3.290e+03                   
 #> Path [50] :Best Iter: [69] ELBO (-3288.715162) evaluations: (5111) 
-#> Finished in  20.9 seconds.
+#> Finished in  20.8 seconds.
 #> sccomp says: auto-cleanup removed 1 draw files from 'sccomp_draws_files'
 # }
 ```

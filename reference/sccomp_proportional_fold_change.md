@@ -309,7 +309,7 @@ if (instantiate::stan_cmdstan_exists()) {
 #> Loading model from cache...
 #> Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
 #> 
-#> Chain 1  Elapsed Time: 0.074 seconds (Generated Quantities) 
+#> Chain 1  Elapsed Time: 0.068 seconds (Generated Quantities) 
 #> Chain 1 finished in 0.0 seconds.
 #> # A tibble: 36 × 4
 #>    cell_group proportion_fold_change average_uncertainty statement              

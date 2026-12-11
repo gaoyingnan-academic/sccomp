@@ -159,7 +159,7 @@ pred <- fit |>
   sccomp_predict(new_data = grid, number_of_draws = 200)
 #> Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
 #> 
-#> Chain 1  Elapsed Time: 1.257 seconds (Generated Quantities) 
+#> Chain 1  Elapsed Time: 1.251 seconds (Generated Quantities) 
 #> Chain 1 finished in 0.0 seconds.
 
 head(pred)
@@ -250,7 +250,7 @@ fit |>
 #> Loading model from cache...
 #> Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
 #> 
-#> Chain 1  Elapsed Time: 0.093 seconds (Generated Quantities) 
+#> Chain 1  Elapsed Time: 0.089 seconds (Generated Quantities) 
 #> Chain 1 finished in 0.0 seconds.
 #> # A tibble: 36 × 7
 #>    cell_group from  to    c_effect c_lower c_upper    c_FDR
@@ -291,7 +291,7 @@ fit |>
 #> Loading model from cache...
 #> Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
 #> 
-#> Chain 1  Elapsed Time: 1.066 seconds (Generated Quantities) 
+#> Chain 1  Elapsed Time: 1.097 seconds (Generated Quantities) 
 #> Chain 1 finished in 0.0 seconds.
 #> # A tibble: 36 × 7
 #>    cell_group from   to     c_effect c_lower c_upper    c_FDR
@@ -340,7 +340,7 @@ pred_k3 <- fit_k3 |>
   sccomp_predict(new_data = grid, number_of_draws = 200)
 #> Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
 #> 
-#> Chain 1  Elapsed Time: 1.235 seconds (Generated Quantities) 
+#> Chain 1  Elapsed Time: 1.239 seconds (Generated Quantities) 
 #> Chain 1 finished in 0.0 seconds.
 ```
 
@@ -501,7 +501,7 @@ pred_fs <- fit_fs |>
   sccomp_predict(new_data = grid_fs, number_of_draws = 200)
 #> Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
 #> 
-#> Chain 1  Elapsed Time: 1.881 seconds (Generated Quantities) 
+#> Chain 1  Elapsed Time: 1.869 seconds (Generated Quantities) 
 #> Chain 1 finished in 0.0 seconds.
 
 head(pred_fs)
@@ -633,7 +633,7 @@ would be misleading.
     #> [41] tzdb_0.5.0                  cachem_1.1.0               
     #> [43] stringr_1.6.0               splines_4.6.2              
     #> [45] parallel_4.6.2              XVector_0.54.0             
-    #> [47] matrixStats_1.5.0           vctrs_0.7.3                
+    #> [47] matrixStats_1.5.0           vctrs_0.7.4                
     #> [49] Matrix_1.7-6                jsonlite_2.0.0             
     #> [51] callr_3.8.0                 IRanges_2.48.0             
     #> [53] hms_1.1.4                   patchwork_1.3.2            
