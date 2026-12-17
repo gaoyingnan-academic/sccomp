@@ -276,8 +276,13 @@ sccomp_map_gq_to_original_chains <- function(gq_draws,
 #'   to \code{cores}, then capped by \code{cores}.
 #' @param n_chains Original chain count when \code{fitted_params} is a
 #'   matrix.
-#' @param seed,output_dir,sig_figs Passed to
-#'   \code{generate_quantities}.
+#' @param seed,sig_figs Passed to \code{generate_quantities}.
+#' @param output_dir Directory for Stan CSV outputs from
+#'   \code{generate_quantities}. When \code{NULL} (default), cmdstanr uses
+#'   a temporary directory. When set (e.g. from LNM
+#'   \code{output_directory}), GQ CSVs are written there; if pseudo-chains
+#'   split, fitted-params CSVs go under
+#'   \code{file.path(output_dir, "fitted_params")}.
 #' @param ... Additional arguments to \code{generate_quantities}.
 #' @return A \code{draws_df} of GQ quantities in original chain order (no
 #'   pseudo-chain attributes).
@@ -469,8 +474,16 @@ sccomp_bb_generate_quantities <- function(.data = NULL,
 #'   \code{attr(.data, "fit")}.
 #' @param enable_loo,enable_gof If not \code{NULL}, override the
 #'   corresponding flags in \code{data} before GQ.
-#' @param cores,n_pseudochains,seed,output_dir,sig_figs,cache_stan_model,n_chains
+#' @param cores,n_pseudochains,seed,sig_figs,cache_stan_model,n_chains
 #'   See [sccomp_generate_quantities_pseudochains()].
+#' @param output_directory Preferred user-facing directory for Stan CSV
+#'   outputs (same name as [sccomp2_estimate()] /
+#'   [sccomp2_replicate()]). When set, creates the directory if needed
+#'   and passes it to cmdstanr as \code{output_dir}. Default \code{NULL}
+#'   keeps cmdstanr's temporary directory.
+#' @param output_dir CmdStanR name for the same directory. Used when
+#'   \code{output_directory} is \code{NULL}; if both are set they must
+#'   agree.
 #' @param ... Passed to [sccomp_generate_quantities_pseudochains()].
 #' @return See [sccomp_generate_quantities_pseudochains()].
 #' @seealso [sccomp2_replicate()]
@@ -484,6 +497,7 @@ sccomp2_generate_quantities <- function(.data = NULL,
                                         cores = parallel::detectCores(),
                                         n_pseudochains = NULL,
                                         seed = NULL,
+                                        output_directory = NULL,
                                         output_dir = NULL,
                                         sig_figs = NULL,
                                         cache_stan_model = sccomp_stan_models_cache_dir,
@@ -527,6 +541,11 @@ sccomp2_generate_quantities <- function(.data = NULL,
     n_chains <- .sccomp_infer_n_chains(fitted_params)
   }
 
+  output_dir <- .sccomp2_resolve_output_directory(
+    output_directory = output_directory,
+    output_dir = output_dir
+  )
+
   mod <- load_model(
     "glm_logistic_normal_multinomial_generated_quantities",
     threads = 1L,
@@ -545,6 +564,37 @@ sccomp2_generate_quantities <- function(.data = NULL,
     sig_figs = sig_figs,
     ...
   )
+}
+
+#' Resolve LNM \code{output_directory} / \code{output_dir} for cmdstanr
+#'
+#' Prefers the user-facing \code{output_directory} (matches
+#' [sccomp2_estimate()]) when set. Creates the directory when non-NULL.
+#' Default \code{NULL} leaves cmdstanr on its temporary directory.
+#'
+#' @keywords internal
+#' @noRd
+.sccomp2_resolve_output_directory <- function(output_directory = NULL,
+                                              output_dir = NULL) {
+  if (!is.null(output_directory) && !is.null(output_dir) &&
+      !identical(as.character(output_directory), as.character(output_dir))) {
+    stop(
+      "sccomp2 says: output_directory and output_dir both set but differ (",
+      output_directory, " vs ", output_dir, "). Pass only one, or the same path."
+    )
+  }
+  resolved <- if (!is.null(output_directory)) output_directory else output_dir
+  if (is.null(resolved)) {
+    return(NULL)
+  }
+  if (!is.character(resolved) || length(resolved) != 1L || is.na(resolved) ||
+      !nzchar(resolved)) {
+    stop(
+      "sccomp2 says: output_directory must be a non-empty character string or NULL."
+    )
+  }
+  dir.create(resolved, showWarnings = FALSE, recursive = TRUE)
+  resolved
 }
 
 # ---------------------------------------------------------------------------

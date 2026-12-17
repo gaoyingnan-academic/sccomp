@@ -12,6 +12,7 @@ sccomp2_replicate(
   number_of_draws = 1,
   mcmc_seed = sample_seed(),
   cores = parallel::detectCores(),
+  output_directory = NULL,
   cache_stan_model = sccomp_stan_models_cache_dir
 )
 }
@@ -32,6 +33,14 @@ Defaults to 1. Capped by the number of draws in the fit.}
 \item{cores}{Number of cores for pseudo-chain GQ parallelism. Passed to
 \code{sccomp2_generate_quantities()}. Pseudo-chains are created only when
 \code{cores > n_chains}.}
+
+\item{output_directory}{Directory for Stan CSV outputs from generated
+quantities (and, when pseudo-chains split, fitted-params CSVs under
+\code{file.path(output_directory, "fitted_params")}). Same name and role as
+\code{\link[=sccomp2_estimate]{sccomp2_estimate()}}'s \code{output_directory}, so sampler
+and GQ can share one folder (e.g. for mid-run resume). Default \code{NULL}
+keeps prior behaviour (cmdstanr temporary directory). When set, the
+directory is created if missing and passed to cmdstanr as \code{output_dir}.}
 
 \item{cache_stan_model}{Cache directory for compiled Stan models. Default
 \code{sccomp_stan_models_cache_dir}.}
