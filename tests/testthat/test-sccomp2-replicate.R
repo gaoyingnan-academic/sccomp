@@ -100,13 +100,54 @@ test_that("sccomp2_replicate is exported with expected formals", {
     "number_of_draws",
     "mcmc_seed",
     "cores",
+    "output_directory",
     "cache_stan_model"
   ) %in% fmls))
+  expect_null(formals(sccomp2_replicate)$output_directory)
 })
 
 test_that("sccomp2_generate_quantities exists as the LNM GQ runner", {
   expect_true(is.function(sccomp:::sccomp2_generate_quantities))
   expect_true(is.function(sccomp:::sccomp2_replicate_data))
   fmls <- names(formals(sccomp:::sccomp2_generate_quantities))
-  expect_true(all(c("enable_gof", "enable_loo", "cores", "seed") %in% fmls))
+  expect_true(all(c(
+    "enable_gof",
+    "enable_loo",
+    "cores",
+    "seed",
+    "output_directory",
+    "output_dir"
+  ) %in% fmls))
+  expect_true("output_directory" %in% names(formals(sccomp:::sccomp2_replicate_data)))
+})
+
+test_that(".sccomp2_resolve_output_directory creates dir and prefers output_directory", {
+  tmp <- tempfile("sccomp2_gq_out_")
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+
+  expect_null(sccomp:::.sccomp2_resolve_output_directory())
+  expect_null(sccomp:::.sccomp2_resolve_output_directory(output_directory = NULL, output_dir = NULL))
+
+  resolved <- sccomp:::.sccomp2_resolve_output_directory(output_directory = tmp)
+  expect_identical(resolved, tmp)
+  expect_true(dir.exists(tmp))
+
+  same <- sccomp:::.sccomp2_resolve_output_directory(
+    output_directory = tmp,
+    output_dir = tmp
+  )
+  expect_identical(same, tmp)
+
+  expect_error(
+    sccomp:::.sccomp2_resolve_output_directory(
+      output_directory = tmp,
+      output_dir = file.path(tmp, "other")
+    ),
+    "both set but differ"
+  )
+
+  via_cmdstanr_name <- sccomp:::.sccomp2_resolve_output_directory(
+    output_dir = file.path(tmp, "via_output_dir")
+  )
+  expect_true(dir.exists(via_cmdstanr_name))
 })
