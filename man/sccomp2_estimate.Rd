@@ -15,6 +15,7 @@ sccomp2_estimate(
   cores = parallel::detectCores(),
   inference_method = "hmc",
   two_step = TRUE,
+  two_step_warmstart = c("prior", "init"),
   pad = 0.5,
   enable_loo = FALSE,
   enable_gof = FALSE,
@@ -62,6 +63,14 @@ is counts, run proportion warm-start then count fit. Only prior
 means are informed by the proportion posterior; prior SDs keep
 user / default weakly informative values.}
 
+\item{two_step_warmstart}{Character. How the proportion-step posterior
+means warm-start the count step when \code{two_step} is \code{TRUE}.
+\code{"prior"} (default) copies those means into the count-step
+prior centres (current behaviour). \code{"init"} leaves prior means
+and SDs unchanged and passes the same first moments as cmdstanr
+\code{init=} values for the count fit. Ignored when \code{two_step}
+is \code{FALSE} or the abundance is proportions.}
+
 \item{pad}{Numeric pad added to counts before normalising for the
 proportion warm-start (default \code{0.5}).}
 
@@ -93,9 +102,29 @@ choose based on unique C-design rows vs \code{N / cores}.}
 
 \item{prior}{Optional named list overriding default / warm-start
 priors (\code{prior_*_norm_mean/sd} fields) and optional Student-t
-toggles. Two-step warm-start only overwrites \code{prior_*_norm_mean};
-any \code{prior_*_norm_sd} supplied here (or the weakly informative
-defaults) are kept for the count step. Usually left \code{NULL}.}
+toggles. With \code{two_step_warmstart = "prior"} (default), two-step
+warm-start only overwrites \code{prior_*_norm_mean}. With
+\code{two_step_warmstart = "init"}, prior means stay as supplied
+here or at the defaults. Any \code{prior_*_norm_sd} supplied here
+(or the weakly informative defaults) are kept for the count step
+in both modes. Student-t fields (defaults keep existing normal behaviour):
+\itemize{
+\item \code{use_student_t}: length-5 integer vector of 0/1 flags
+toggling raw-parameter priors from \code{std_normal()} to
+\code{student_t(nu, 0, 1)}. Slots:
+\code{[1]} A variability (\code{alpha_shift_raw});
+\code{[2]} B composition (\code{beta_raw});
+\code{[3]} C diag (\code{diag_tV_raw}; eigenvalue-related);
+\code{[4]} C offdiag (\code{offdiag_tV_raw});
+\code{[5]} RE factor-SD residual (\code{beta_random_sigma_raw(_2)}
+only). \code{beta_random_raw(_2)} stays Gaussian (non-centred
+MVN via Cholesky); \code{beta_random_sigma_mu/sigma} stay
+\code{std_normal}; LKJ corr factors are unchanged.
+\item \code{prior_student_nu}: length-5 positive vector of degrees
+of freedom for each slot (used only when the matching toggle is
+on; default \code{c(3,3,3,3,3)}).
+}
+Usually left \code{NULL}.}
 
 \item{...}{Passed to \code{cmdstanr} sample / VI helpers.}
 }
@@ -122,8 +151,10 @@ prototyping pipeline) first fits padded proportions, then uses the
 proportion posterior \emph{means} as prior centres for the count
 (Laplace-marginal) fit. Prior \emph{standard deviations} are never
 taken from that posterior: they stay at the user's \code{prior}
-overrides or the weakly informative defaults (SD = 3). RDS/qs2
-persistence of fits is intentionally omitted.
+overrides or the weakly informative defaults (SD = 3). Set
+\code{two_step_warmstart = "init"} to pass those same first moments as
+cmdstanr \code{init=} values for the count step instead of overwriting
+prior means. RDS/qs2 persistence of fits is intentionally omitted.
 }
 \examples{
 print("cmdstanr is needed to run this example.")

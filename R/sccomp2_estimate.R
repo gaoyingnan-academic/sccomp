@@ -16,8 +16,10 @@
 #' proportion posterior \emph{means} as prior centres for the count
 #' (Laplace-marginal) fit. Prior \emph{standard deviations} are never
 #' taken from that posterior: they stay at the user's \code{prior}
-#' overrides or the weakly informative defaults (SD = 3). RDS/qs2
-#' persistence of fits is intentionally omitted.
+#' overrides or the weakly informative defaults (SD = 3). Set
+#' \code{two_step_warmstart = "init"} to pass those same first moments as
+#' cmdstanr \code{init=} values for the count step instead of overwriting
+#' prior means. RDS/qs2 persistence of fits is intentionally omitted.
 #'
 #' @param .data A data frame / tibble with sample, cell-group, abundance,
 #'   and factor columns.
@@ -38,6 +40,13 @@
 #'   is counts, run proportion warm-start then count fit. Only prior
 #'   means are informed by the proportion posterior; prior SDs keep
 #'   user / default weakly informative values.
+#' @param two_step_warmstart Character. How the proportion-step posterior
+#'   means warm-start the count step when \code{two_step} is \code{TRUE}.
+#'   \code{"prior"} (default) copies those means into the count-step
+#'   prior centres (current behaviour). \code{"init"} leaves prior means
+#'   and SDs unchanged and passes the same first moments as cmdstanr
+#'   \code{init=} values for the count fit. Ignored when \code{two_step}
+#'   is \code{FALSE} or the abundance is proportions.
 #' @param pad Numeric pad added to counts before normalising for the
 #'   proportion warm-start (default \code{0.5}).
 #' @param enable_loo Logical; request LOO quantities (GQ companion not
@@ -56,9 +65,12 @@
 #' @param cleanup_draw_files Logical; delete draw CSVs after fitting.
 #' @param prior Optional named list overriding default / warm-start
 #'   priors (\code{prior_*_norm_mean/sd} fields) and optional Student-t
-#'   toggles. Two-step warm-start only overwrites
-#'   \code{prior_*_norm_mean}; any \code{prior_*_norm_sd} supplied here
-#'   (or the weakly informative defaults) are kept for the count step.
+#'   toggles. With \code{two_step_warmstart = "prior"} (default), two-step
+#'   warm-start only overwrites \code{prior_*_norm_mean}. With
+#'   \code{two_step_warmstart = "init"}, prior means stay as supplied
+#'   here or at the defaults. Any \code{prior_*_norm_sd} supplied here
+#'   (or the weakly informative defaults) are kept for the count step
+#'   in both modes.
 #'   Student-t fields (defaults keep existing normal behaviour):
 #'   \itemize{
 #'     \item \code{use_student_t}: length-5 integer vector of 0/1 flags
@@ -118,6 +130,7 @@ sccomp2_estimate <- function(.data,
                              cores = parallel::detectCores(),
                              inference_method = "hmc",
                              two_step = TRUE,
+                             two_step_warmstart = c("prior", "init"),
                              pad = 0.5,
                              enable_loo = FALSE,
                              enable_gof = FALSE,
@@ -134,6 +147,8 @@ sccomp2_estimate <- function(.data,
                              prior = NULL,
                              ...) {
   check_and_install_cmdstanr()
+
+  two_step_warmstart <- match.arg(two_step_warmstart)
 
   if (!is.data.frame(.data)) {
     stop("sccomp2 says: `.data` must be a data frame / tibble. ",
@@ -246,6 +261,7 @@ sccomp2_estimate <- function(.data,
   ))
 
   fit_init <- NULL
+  count_init <- 0
   dir.create(output_directory, showWarnings = FALSE, recursive = TRUE)
 
   if (two_step && !data_for_model$is_proportion) {
@@ -263,13 +279,23 @@ sccomp2_estimate <- function(.data,
       cache_stan_model = cache_stan_model,
       ...
     )
-    # Means only: leave prior_*_norm_sd at user / weakly informative defaults
-    warm_priors <- sccomp2_make_prior_from_fit(fit_init, data_prop)
-    data_for_model[names(warm_priors)] <- warm_priors
-    message(
-      "sccomp2 says: step 2/2 — count fit with warm-start prior means ",
-      "(prior SDs unchanged from user input / defaults)"
-    )
+    if (identical(two_step_warmstart, "init")) {
+      # Same first moments as the prior-mean path, mapped onto the raw
+      # parameters Stan samples. Prior means/SDs stay at user / defaults.
+      count_init <- sccomp2_make_init_from_fit(fit_init, data_for_model)
+      message(
+        "sccomp2 says: step 2/2 — count fit initialised from proportion ",
+        "posterior means (prior means and SDs unchanged from user input / defaults)"
+      )
+    } else {
+      # Means only: leave prior_*_norm_sd at user / weakly informative defaults
+      warm_priors <- sccomp2_make_prior_from_fit(fit_init, data_prop)
+      data_for_model[names(warm_priors)] <- warm_priors
+      message(
+        "sccomp2 says: step 2/2 — count fit with warm-start prior means ",
+        "(prior SDs unchanged from user input / defaults)"
+      )
+    }
   } else {
     message("sccomp2 says: estimation")
   }
@@ -284,6 +310,7 @@ sccomp2_estimate <- function(.data,
     max_sampling_iterations = max_sampling_iterations,
     sig_figs = sig_figs,
     cache_stan_model = cache_stan_model,
+    init = count_init,
     ...
   )
 
@@ -324,6 +351,7 @@ sccomp2_estimate <- function(.data,
     add_attr(inference_method, "inference_method") |>
     add_attr("logistic_normal_multinomial", "noise_model") |>
     add_attr(two_step, "two_step") |>
+    add_attr(two_step_warmstart, "two_step_warmstart") |>
     add_class("sccomp2_tbl")
 
   estimate_tibble
@@ -460,6 +488,155 @@ sccomp2_make_prior_from_fit <- function(stan_fit, stan_input) {
     prior_diagV_norm_mean = matrix(diag_V_summary$mean, nrow = stan_input$C, byrow = FALSE),
     prior_ltriV_norm_mean = matrix(ltri_V_summary$mean, nrow = stan_input$C, byrow = FALSE)
   )
+}
+
+#' Invert the LNM non-centred prior map: raw = (location - prior_mean) / prior_sd.
+#'
+#' @keywords internal
+#' @noRd
+sccomp2_raw_from_location <- function(location, prior_mean, prior_sd, label) {
+  location_num <- as.numeric(location)
+  prior_mean_num <- as.numeric(prior_mean)
+  prior_sd_num <- as.numeric(prior_sd)
+  if (length(location_num) != length(prior_mean_num) ||
+      length(location_num) != length(prior_sd_num)) {
+    stop(
+      "sccomp2 says: cannot initialise the count step from proportion ",
+      "posterior means because ", label, " dimensions do not match the ",
+      "count-step prior arrays."
+    )
+  }
+  if (length(prior_sd_num) == 0L || any(!is.finite(prior_sd_num)) || any(prior_sd_num <= 0)) {
+    stop(
+      "sccomp2 says: cannot initialise the count step from proportion ",
+      "posterior means when the count-step prior SD for ", label,
+      " is not positive."
+    )
+  }
+  raw <- (location_num - prior_mean_num) / prior_sd_num
+  if (any(!is.finite(raw))) {
+    stop(
+      "sccomp2 says: proportion posterior means for ", label,
+      " produced non-finite count-step init values."
+    )
+  }
+  if (!is.null(dim(location))) {
+    dim(raw) <- dim(location)
+  }
+  raw
+}
+
+#' Identity Cholesky factors for LKJ correlation inits (constrained scale).
+#'
+#' CmdStan \code{init = 0} starts unconstrained parameters at 0, which for
+#' \code{cholesky_factor_corr} is the identity. Named-list inits are on the
+#' constrained scale, so zeros are invalid.
+#'
+#' @keywords internal
+#' @noRd
+sccomp2_identity_chol_corr_array <- function(n_slices, K) {
+  n_slices <- as.integer(n_slices)
+  K <- as.integer(K)
+  out <- array(0, dim = c(n_slices, K, K))
+  if (n_slices > 0L && K > 0L) {
+    ident <- diag(K)
+    for (i in seq_len(n_slices)) {
+      out[i, , ] <- ident
+    }
+  }
+  out
+}
+
+#' Build cmdstanr init values from proportion-step posterior means.
+#'
+#' Uses the same first moments that \code{sccomp2_make_prior_from_fit()}
+#' would copy into count-step prior centres (\code{alpha_shift},
+#' \code{beta}, \code{diag_tV_raw_scaled}, \code{offdiag_tV}). Those are
+#' transformed parameters, so the returned list inits the sampled raw
+#' parameters by inverting the count-step non-centred map:
+#' \code{raw = (moment - prior_mean) / prior_sd}. Remaining sampled
+#' parameters are set to the constrained equivalent of the usual
+#' \code{init = 0}.
+#'
+#' @keywords internal
+#' @noRd
+sccomp2_make_init_from_fit <- function(stan_fit, count_input) {
+  moments <- sccomp2_make_prior_from_fit(stan_fit, count_input)
+
+  alpha_loc <- moments$prior_scale_norm_mean
+  beta_loc <- moments$prior_mean_norm_mean
+  diag_loc <- moments$prior_diagV_norm_mean
+  ltri_loc <- moments$prior_ltriV_norm_mean
+
+  init <- list(
+    alpha_shift_raw = as.numeric(sccomp2_raw_from_location(
+      alpha_loc,
+      count_input$prior_scale_norm_mean,
+      count_input$prior_scale_norm_sd,
+      "A variability (alpha_shift)"
+    )),
+    beta_raw = sccomp2_raw_from_location(
+      beta_loc,
+      count_input$prior_mean_norm_mean,
+      count_input$prior_mean_norm_sd,
+      "B composition (beta)"
+    ),
+    diag_tV_raw = sccomp2_raw_from_location(
+      diag_loc,
+      count_input$prior_diagV_norm_mean,
+      count_input$prior_diagV_norm_sd,
+      "C diagonal (diag_tV_raw_scaled)"
+    ),
+    offdiag_tV_raw = sccomp2_raw_from_location(
+      ltri_loc,
+      count_input$prior_ltriV_norm_mean,
+      count_input$prior_ltriV_norm_sd,
+      "C off-diagonal (offdiag_tV)"
+    )
+  )
+
+  M <- as.integer(count_input$M)
+  ncol_re <- as.integer(count_input$ncol_XBR)
+  n_factors <- as.integer(count_input$how_many_factors_in_XBR)
+  if (length(ncol_re) < 2L) ncol_re <- c(ncol_re, 0L)
+  if (length(n_factors) < 2L) n_factors <- c(n_factors, 0L)
+
+  # Zero-size RE declarations are left unset: CmdStan treats them as empty,
+  # and R cannot reliably serialise 0-row containers in Stan's JSON shape.
+  # Present RE blocks start at the constrained equivalent of init = 0.
+  if (isTRUE(ncol_re[[1]] > 0L)) {
+    init$beta_random_raw <- matrix(0, nrow = ncol_re[[1]], ncol = M - 1L)
+    init$beta_random_sigma_mu <- c(0, 0)
+    init$beta_random_sigma_sigma <- c(0, 0)
+    init$beta_random_sigma_raw <- matrix(0, nrow = M - 1L, ncol = n_factors[[1]])
+    init$sigma_correlation_factor_B <- sccomp2_identity_chol_corr_array(
+      M - 1L, n_factors[[1]]
+    )
+  }
+  if (isTRUE(ncol_re[[2]] > 0L)) {
+    init$beta_random_raw_2 <- matrix(0, nrow = ncol_re[[2]], ncol = M - 1L)
+    init$beta_random_sigma_raw_2 <- matrix(0, nrow = M - 1L, ncol = n_factors[[2]])
+    init$sigma_correlation_factor_B_2 <- sccomp2_identity_chol_corr_array(
+      M - 1L, n_factors[[2]]
+    )
+  }
+
+  init
+}
+
+#' Wrap a named Stan init list for cmdstanr (list-of-lists or function).
+#'
+#' cmdstanr 1.0 rejects a single named list; a zero-argument function that
+#' returns the list is applied to every chain.
+#'
+#' @keywords internal
+#' @noRd
+sccomp2_cmdstan_init <- function(init) {
+  if (is.list(init) && !is.null(names(init)) && "alpha_shift_raw" %in% names(init)) {
+    force(init)
+    return(function() init)
+  }
+  init
 }
 
 #' Convert a count LNM data list to padded proportions (warm-start step).
@@ -800,6 +977,7 @@ sccomp2_fit_model <- function(data_for_model,
                               warmup_samples = 300,
                               output_samples = NULL,
                               chains = NULL,
+                              init = 0,
                               ...) {
   draws_supporting_quantile <- 50
   if (is.null(output_samples)) {
@@ -820,8 +998,16 @@ sccomp2_fit_model <- function(data_for_model,
     )
   }
 
-  # init = 0 puts non-centred raw parameters at prior means (targets_fit_LNM.R)
-  init <- 0
+  # Default init = 0 puts non-centred raw parameters at prior means
+  # (targets_fit_LNM.R). Two-step init warm-start passes a named list instead.
+  named_init <- is.list(init) && !is.null(names(init)) && "alpha_shift_raw" %in% names(init)
+  init <- sccomp2_cmdstan_init(init)
+  if (named_init) {
+    # Zero-size RE declarations cannot be serialised reliably; they are empty
+    # and CmdStan leaves them unset. Silence the partial-init message.
+    old_warn_inits <- options(cmdstanr_warn_inits = FALSE)
+    on.exit(options(old_warn_inits), add = TRUE)
+  }
 
   dir.create(output_directory, showWarnings = FALSE, recursive = TRUE)
   mod <- load_model(
@@ -871,7 +1057,7 @@ sccomp2_fit_model <- function(data_for_model,
       refresh = ifelse(verbose, 1000, 0),
       seed = seed,
       output_dir = output_directory,
-      init = 0,
+      init = init,
       inference_method = inference_method,
       cores = cores,
       psis_resample = FALSE,
