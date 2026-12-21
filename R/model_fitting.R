@@ -239,8 +239,11 @@ load_model <- function(name, cache_dir = sccomp_stan_models_cache_dir, force=FAL
   # If loading the precompiled model fails, compile the Stan model from the package
   message("Precompiled model not found. Compiling the model...")
 
-  # Compile via stan_package_model() without passing `threads` (removed in cmdstanr 0.9.0.9000+
-  # and forwarded unconditionally by instantiate 0.2.3's stan_package_compile()).
+  # Compile via stan_package_model(). `compile` here is instantiate's own switch
+  # (whether to build from the .stan file vs load an existing exe). Requires
+  # instantiate >= 0.2.4: 0.2.3 forwarded `compile=` into cmdstanr::cmdstan_model(),
+  # which removed that argument in cmdstanr 1.0.0. Do not pass `threads`
+  # (removed in cmdstanr 0.9.0.9000+).
   mod <- stan_package_model(
     name = name,
     package = "sccomp",
@@ -461,15 +464,18 @@ sample_safe <- function(model, fx, ...) {
       if (grepl("Model not compiled", e$message)) {
         message("Model not compiled. Compiling.")
 
-        # include_paths has to be given explicitly. CmdStanModel$compile() falls
-        # back to its remembered paths only while the model has never been
-        # compiled; once it has, that memory is cleared and the NULL default
-        # overwrites the recorded paths. Our models all open with
-        # `#include common_functions.stan`, which sits beside them, so without
-        # this stanc fails with "Could not find include file".
-        include_paths <- tryCatch(dirname(model$stan_file()), error = function(e) NULL)
+        # cmdstanr 1.0.0 removed the compile method on CmdStanModel; recreate
+        # via cmdstan_model() instead. include_paths must be explicit so
+        # `#include common_functions.stan` resolves (it sits beside the .stan).
+        stan_file <- tryCatch(model$stan_file(), error = function(err) NULL)
+        if (is.null(stan_file) || !nzchar(stan_file) || !file.exists(stan_file)) {
+          stop(e)
+        }
+        include_paths <- dirname(stan_file)
 
-        model <- model$compile(
+        model <- cmdstanr::cmdstan_model(
+          stan_file = stan_file,
+          force_recompile = TRUE,
           cpp_options = list(stan_threads = TRUE),
           include_paths = include_paths
         )

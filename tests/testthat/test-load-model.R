@@ -16,6 +16,8 @@ test_that("load_model compiles via stan_package_model without threads argument",
     stan_file = function() fake_stan,
     exe_file = function() fake_exe
   )
+  # compile= is instantiate::stan_package_model's own formal (kept in 0.2.4+);
+  # it must not be forwarded to cmdstanr::cmdstan_model() under cmdstanr 1.0.0.
   fake_stan_package_model <- function(name,
                                       package,
                                       compile = FALSE,
@@ -71,4 +73,11 @@ test_that("load_model compiles via stan_package_model without threads argument",
 test_that("load_model does not call stan_package_compile", {
   body_text <- paste(deparse(body(load_model)), collapse = "\n")
   expect_false(grepl("stan_package_compile", body_text, fixed = TRUE))
+})
+
+test_that("sample_safe recreates via cmdstan_model instead of $compile()", {
+  body_text <- paste(deparse(body(sample_safe)), collapse = "\n")
+  expect_false(grepl("$compile(", body_text, fixed = TRUE))
+  expect_true(grepl("cmdstan_model", body_text, fixed = TRUE))
+  expect_true(grepl("force_recompile", body_text, fixed = TRUE))
 })
