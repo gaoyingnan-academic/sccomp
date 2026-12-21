@@ -63,13 +63,15 @@ is counts, run proportion warm-start then count fit. Only prior
 means are informed by the proportion posterior; prior SDs keep
 user / default weakly informative values.}
 
-\item{two_step_warmstart}{Character. How the proportion-step posterior
-means warm-start the count step when \code{two_step} is \code{TRUE}.
-\code{"prior"} (default) copies those means into the count-step
-prior centres (current behaviour). \code{"init"} leaves prior means
-and SDs unchanged and passes the same first moments as cmdstanr
-\code{init=} values for the count fit. Ignored when \code{two_step}
-is \code{FALSE} or the abundance is proportions.}
+\item{two_step_warmstart}{Character. How the proportion-step fit
+warm-starts the count step when \code{two_step} is \code{TRUE}.
+\code{"prior"} (default) copies proportion posterior means into the
+count-step prior centres (current behaviour). \code{"init"} leaves
+prior means and SDs unchanged and passes the proportion-step
+cmdstanr fit object as the count-step \code{init=} value. cmdstanr
+then draws one initial value per chain from that fit, without
+replacement. Ignored when \code{two_step} is \code{FALSE} or the
+abundance is proportions.}
 
 \item{pad}{Numeric pad added to counts before normalising for the
 proportion warm-start (default \code{0.5}).}
@@ -152,9 +154,10 @@ proportion posterior \emph{means} as prior centres for the count
 (Laplace-marginal) fit. Prior \emph{standard deviations} are never
 taken from that posterior: they stay at the user's \code{prior}
 overrides or the weakly informative defaults (SD = 3). Set
-\code{two_step_warmstart = "init"} to pass those same first moments as
-cmdstanr \code{init=} values for the count step instead of overwriting
-prior means. RDS/qs2 persistence of fits is intentionally omitted.
+\code{two_step_warmstart = "init"} to pass the proportion-step
+cmdstanr fit object as the count-step \code{init=} value instead of
+overwriting prior means. RDS/qs2 persistence of fits is intentionally
+omitted.
 }
 \examples{
 print("cmdstanr is needed to run this example.")
