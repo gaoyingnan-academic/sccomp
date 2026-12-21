@@ -10,7 +10,7 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends: 
     R (>= 4.3.0),
-    instantiate (>= 0.2.4)
+    instantiate (>= 0.2.3)
 Imports:
     stats,
     boot,

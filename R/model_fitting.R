@@ -170,10 +170,9 @@ get_model_from_data = function(file_compiled_model, model_code){
 
 #' Load, Compile, and Cache a Stan Model
 #'
-#' This function attempts to load a precompiled Stan model using the `instantiate` package.
-#' If the model is not found in the cache or force recompilation is requested, it will locate
-#' the Stan model file within the `sccomp` package, compile it using `cmdstanr`, and save the
-#' compiled model to the cache directory for future use.
+#' Loads a cached CmdStan model when available. Otherwise locates the Stan
+#' source in the `sccomp` package, compiles it with `cmdstanr::cmdstan_model()`,
+#' and saves the model object to the cache for future use.
 #'
 #' @param name A character string representing the name of the Stan model (without the `.stan` extension).
 #' @param cache_dir A character string representing the path to the cache directory where compiled models are saved.
@@ -184,8 +183,6 @@ get_model_from_data = function(file_compiled_model, model_code){
 #' multi-threading is enabled at compile time via `cpp_options = list(stan_threads = TRUE)`.
 #'
 #' @return A compiled Stan model object from `cmdstanr`.
-#'
-#' @importFrom instantiate stan_package_model
 #'
 #' @noRd
 #'
@@ -239,17 +236,17 @@ load_model <- function(name, cache_dir = sccomp_stan_models_cache_dir, force=FAL
   # If loading the precompiled model fails, compile the Stan model from the package
   message("Precompiled model not found. Compiling the model...")
 
-  # Compile via stan_package_model(). `compile` here is instantiate's own switch
-  # (whether to build from the .stan file vs load an existing exe). Requires
-  # instantiate >= 0.2.4: 0.2.3 forwarded `compile=` into cmdstanr::cmdstan_model(),
-  # which removed that argument in cmdstanr 1.0.0. Do not pass `threads`
-  # (removed in cmdstanr 0.9.0.9000+).
-  mod <- stan_package_model(
-    name = name,
-    package = "sccomp",
-    compile = TRUE,
+  # Call cmdstanr::cmdstan_model() directly. Do not use
+  # instantiate::stan_package_model() under instantiate 0.2.3: that version
+  # always forwards compile= (and both stan_file + exe_file) into
+  # cmdstan_model(), which fails on cmdstanr 1.0.0 (compile= removed; both
+  # file args rejected). Do not pass threads= (removed in cmdstanr 0.9.0.9000+).
+  stan_file <- find_sccomp_stan_file(name)
+  mod <- cmdstanr::cmdstan_model(
+    stan_file = stan_file,
     force_recompile = TRUE,
-    cpp_options = list(stan_threads = TRUE)
+    cpp_options = list(stan_threads = TRUE),
+    include_paths = dirname(stan_file)
   ) |> suppressWarnings()
 
   # Save the compiled model object to cache. Re-assert the directory: a
@@ -260,6 +257,31 @@ load_model <- function(name, cache_dir = sccomp_stan_models_cache_dir, force=FAL
 
   return(mod)
 
+}
+
+#' Locate a packaged Stan model source file
+#'
+#' Prefers `inst/stan` (sccomp's layout) and falls back to instantiate's
+#' installed `bin/stan` path when present.
+#'
+#' @param name Model base name without `.stan`
+#' @return Absolute path to the `.stan` file
+#' @noRd
+find_sccomp_stan_file <- function(name) {
+  candidates <- c(
+    system.file("stan", paste0(name, ".stan"), package = "sccomp", mustWork = FALSE),
+    system.file("bin", "stan", paste0(name, ".stan"), package = "sccomp", mustWork = FALSE)
+  )
+  for (path in candidates) {
+    if (nzchar(path) && file.exists(path)) {
+      return(path)
+    }
+  }
+  stop(
+    "Stan model file \"", name, ".stan\" not found in package sccomp ",
+    "(tried inst/stan and bin/stan).",
+    call. = FALSE
+  )
 }
 
 #' Check and Install cmdstanr and CmdStan
