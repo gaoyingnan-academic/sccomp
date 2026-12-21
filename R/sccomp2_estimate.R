@@ -16,8 +16,11 @@
 #' proportion posterior \emph{means} as prior centres for the count
 #' (Laplace-marginal) fit. Prior \emph{standard deviations} are never
 #' taken from that posterior: they stay at the user's \code{prior}
-#' overrides or the weakly informative defaults (SD = 3). RDS/qs2
-#' persistence of fits is intentionally omitted.
+#' overrides or the weakly informative defaults (SD = 3). Set
+#' \code{two_step_warmstart = "init"} to pass the proportion-step
+#' cmdstanr fit object as the count-step \code{init=} value instead of
+#' overwriting prior means. RDS/qs2 persistence of fits is intentionally
+#' omitted.
 #'
 #' @param .data A data frame / tibble with sample, cell-group, abundance,
 #'   and factor columns.
@@ -38,6 +41,15 @@
 #'   is counts, run proportion warm-start then count fit. Only prior
 #'   means are informed by the proportion posterior; prior SDs keep
 #'   user / default weakly informative values.
+#' @param two_step_warmstart Character. How the proportion-step fit
+#'   warm-starts the count step when \code{two_step} is \code{TRUE}.
+#'   \code{"prior"} (default) copies proportion posterior means into the
+#'   count-step prior centres (current behaviour). \code{"init"} leaves
+#'   prior means and SDs unchanged and passes the proportion-step
+#'   cmdstanr fit object as the count-step \code{init=} value. cmdstanr
+#'   then draws one initial value per chain from that fit, without
+#'   replacement. Ignored when \code{two_step} is \code{FALSE} or the
+#'   abundance is proportions.
 #' @param pad Numeric pad added to counts before normalising for the
 #'   proportion warm-start (default \code{0.5}).
 #' @param enable_loo Logical; request LOO quantities (GQ companion not
@@ -56,9 +68,12 @@
 #' @param cleanup_draw_files Logical; delete draw CSVs after fitting.
 #' @param prior Optional named list overriding default / warm-start
 #'   priors (\code{prior_*_norm_mean/sd} fields) and optional Student-t
-#'   toggles. Two-step warm-start only overwrites
-#'   \code{prior_*_norm_mean}; any \code{prior_*_norm_sd} supplied here
-#'   (or the weakly informative defaults) are kept for the count step.
+#'   toggles. With \code{two_step_warmstart = "prior"} (default), two-step
+#'   warm-start only overwrites \code{prior_*_norm_mean}. With
+#'   \code{two_step_warmstart = "init"}, prior means stay as supplied
+#'   here or at the defaults. Any \code{prior_*_norm_sd} supplied here
+#'   (or the weakly informative defaults) are kept for the count step
+#'   in both modes.
 #'   Student-t fields (defaults keep existing normal behaviour):
 #'   \itemize{
 #'     \item \code{use_student_t}: length-5 integer vector of 0/1 flags
@@ -118,6 +133,7 @@ sccomp2_estimate <- function(.data,
                              cores = parallel::detectCores(),
                              inference_method = "hmc",
                              two_step = TRUE,
+                             two_step_warmstart = c("prior", "init"),
                              pad = 0.5,
                              enable_loo = FALSE,
                              enable_gof = FALSE,
@@ -134,6 +150,8 @@ sccomp2_estimate <- function(.data,
                              prior = NULL,
                              ...) {
   check_and_install_cmdstanr()
+
+  two_step_warmstart <- match.arg(two_step_warmstart)
 
   if (!is.data.frame(.data)) {
     stop("sccomp2 says: `.data` must be a data frame / tibble. ",
@@ -246,6 +264,7 @@ sccomp2_estimate <- function(.data,
   ))
 
   fit_init <- NULL
+  count_init <- 0
   dir.create(output_directory, showWarnings = FALSE, recursive = TRUE)
 
   if (two_step && !data_for_model$is_proportion) {
@@ -263,13 +282,23 @@ sccomp2_estimate <- function(.data,
       cache_stan_model = cache_stan_model,
       ...
     )
-    # Means only: leave prior_*_norm_sd at user / weakly informative defaults
-    warm_priors <- sccomp2_make_prior_from_fit(fit_init, data_prop)
-    data_for_model[names(warm_priors)] <- warm_priors
-    message(
-      "sccomp2 says: step 2/2 — count fit with warm-start prior means ",
-      "(prior SDs unchanged from user input / defaults)"
-    )
+    if (identical(two_step_warmstart, "init")) {
+      # cmdstanr accepts the proportion CmdStan fit as init=. Prior
+      # means/SDs stay at user / defaults.
+      count_init <- fit_init
+      message(
+        "sccomp2 says: step 2/2 — count fit initialised from the proportion ",
+        "fit (prior means and SDs unchanged from user input / defaults)"
+      )
+    } else {
+      # Means only: leave prior_*_norm_sd at user / weakly informative defaults
+      warm_priors <- sccomp2_make_prior_from_fit(fit_init, data_prop)
+      data_for_model[names(warm_priors)] <- warm_priors
+      message(
+        "sccomp2 says: step 2/2 — count fit with warm-start prior means ",
+        "(prior SDs unchanged from user input / defaults)"
+      )
+    }
   } else {
     message("sccomp2 says: estimation")
   }
@@ -284,6 +313,7 @@ sccomp2_estimate <- function(.data,
     max_sampling_iterations = max_sampling_iterations,
     sig_figs = sig_figs,
     cache_stan_model = cache_stan_model,
+    init = count_init,
     ...
   )
 
@@ -324,6 +354,7 @@ sccomp2_estimate <- function(.data,
     add_attr(inference_method, "inference_method") |>
     add_attr("logistic_normal_multinomial", "noise_model") |>
     add_attr(two_step, "two_step") |>
+    add_attr(two_step_warmstart, "two_step_warmstart") |>
     add_class("sccomp2_tbl")
 
   estimate_tibble
@@ -800,6 +831,7 @@ sccomp2_fit_model <- function(data_for_model,
                               warmup_samples = 300,
                               output_samples = NULL,
                               chains = NULL,
+                              init = 0,
                               ...) {
   draws_supporting_quantile <- 50
   if (is.null(output_samples)) {
@@ -820,8 +852,9 @@ sccomp2_fit_model <- function(data_for_model,
     )
   }
 
-  # init = 0 puts non-centred raw parameters at prior means (targets_fit_LNM.R)
-  init <- 0
+  # Default init = 0 puts non-centred raw parameters at prior means
+  # (targets_fit_LNM.R). Two-step init warm-start passes the proportion
+  # CmdStan fit object through to cmdstanr.
 
   dir.create(output_directory, showWarnings = FALSE, recursive = TRUE)
   mod <- load_model(
@@ -871,7 +904,7 @@ sccomp2_fit_model <- function(data_for_model,
       refresh = ifelse(verbose, 1000, 0),
       seed = seed,
       output_dir = output_directory,
-      init = 0,
+      init = init,
       inference_method = inference_method,
       cores = cores,
       psis_resample = FALSE,
