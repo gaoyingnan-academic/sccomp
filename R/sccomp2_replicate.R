@@ -26,6 +26,14 @@
 #' @param cores Number of cores for pseudo-chain GQ parallelism. Passed
 #'   to [sccomp2_generate_quantities()]. Pseudo-chains are created only
 #'   when \code{cores > n_chains}.
+#' @param output_directory Directory for Stan CSV outputs from generated
+#'   quantities (and, when pseudo-chains split, fitted-params CSVs under
+#'   \code{file.path(output_directory, "fitted_params")}). Same name and
+#'   role as [sccomp2_estimate()]'s \code{output_directory}, so sampler and
+#'   GQ can share one folder (e.g. for mid-run resume). Default
+#'   \code{NULL} keeps prior behaviour (cmdstanr temporary directory).
+#'   When set, the directory is created if missing and passed to cmdstanr
+#'   as \code{output_dir}.
 #' @param cache_stan_model Cache directory for compiled Stan models.
 #'   Default \code{sccomp_stan_models_cache_dir}.
 #'
@@ -73,6 +81,7 @@ sccomp2_replicate <- function(fit,
                               number_of_draws = 1,
                               mcmc_seed = sample_seed(),
                               cores = parallel::detectCores(),
+                              output_directory = NULL,
                               cache_stan_model = sccomp_stan_models_cache_dir) {
   check_and_install_cmdstanr()
   UseMethod("sccomp2_replicate", fit)
@@ -86,6 +95,7 @@ sccomp2_replicate.sccomp2_tbl <- function(fit,
                                           number_of_draws = 1,
                                           mcmc_seed = sample_seed(),
                                           cores = parallel::detectCores(),
+                                          output_directory = NULL,
                                           cache_stan_model = sccomp_stan_models_cache_dir) {
   .sccomp2_check_fixed_replicate_formulas(
     fit,
@@ -128,6 +138,7 @@ sccomp2_replicate.sccomp2_tbl <- function(fit,
     number_of_draws = number_of_draws,
     mcmc_seed = mcmc_seed,
     cores = cores,
+    output_directory = output_directory,
     cache_stan_model = cache_stan_model
   )
 
@@ -167,6 +178,8 @@ sccomp2_replicate.default <- function(fit, ...) {
 #' @param number_of_draws Number of draws to use (capped by available).
 #' @param mcmc_seed Seed for GQ.
 #' @param cores Cores for pseudo-chain GQ.
+#' @param output_directory Directory for Stan CSV outputs; \code{NULL}
+#'   uses cmdstanr's temporary directory. See [sccomp2_replicate()].
 #' @param cache_stan_model Stan model cache directory.
 #' @return Remapped GQ \code{draws_df} from [sccomp2_generate_quantities()].
 #' @keywords internal
@@ -175,6 +188,7 @@ sccomp2_replicate_data <- function(.data,
                                    number_of_draws = 1,
                                    mcmc_seed = sample_seed(),
                                    cores = parallel::detectCores(),
+                                   output_directory = NULL,
                                    cache_stan_model = sccomp_stan_models_cache_dir) {
   fit_obj <- attr(.data, "fit")
   if (is.null(fit_obj)) {
@@ -212,6 +226,7 @@ sccomp2_replicate_data <- function(.data,
     enable_gof = TRUE,
     cores = cores,
     seed = mcmc_seed,
+    output_directory = output_directory,
     cache_stan_model = cache_stan_model,
     n_chains = 1L
   )
