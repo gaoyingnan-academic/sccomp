@@ -8,6 +8,7 @@
     \item Random-effect Cholesky factors are initialised to the identity matrix.
     \item Portable fits now remove the Stan draws directory after the draw files are deleted.
     \item Update package dependencies: Suggests, Imports, C++17, and the LICENSE declaration.
+    \item LNM pathfinder now initialises \code{diag_tV_raw} and \code{offdiag_tV_raw} at 0 on every path. Other unconstrained parameters keep CmdStan's default \code{[-2, 2]} draws so the paths stay diverse. The init is a function that cmdstanr calls once per path.
 }}
 
 \section{News in version 2.5.7}{
