@@ -342,6 +342,34 @@ check_and_install_cmdstanr <- function() {
   }
 }
 
+#' LNM pathfinder init function: pin log-V raw parameters at 0.
+#'
+#' Returns a zero-argument function so cmdstanr can call it once per path.
+#' Only \code{diag_tV_raw} and \code{offdiag_tV_raw} are set. Other
+#' unconstrained parameters are omitted so CmdStan draws them from the
+#' default \code{[-2, 2]} range and the paths stay diverse.
+#'
+#' Values in a named init list are on the constrained scale. These raw
+#' parameters are unconstrained, so 0 is the intended start. The model
+#' is non-centred, so raw 0 places the log-V coefficients at the current
+#' prior means.
+#'
+#' @param data Stan data list with \code{C} and \code{M}.
+#'
+#' @keywords internal
+#' @noRd
+sccomp2_lnm_pathfinder_init <- function(data) {
+  C <- as.integer(data$C)
+  M <- as.integer(data$M)
+  cholesky_df <- ((M - 1L) * (M - 2L)) %/% 2L
+  function() {
+    list(
+      diag_tV_raw = matrix(0, nrow = C, ncol = M - 2L),
+      offdiag_tV_raw = matrix(0, nrow = C, ncol = cholesky_df)
+    )
+  }
+}
+
 #' vb_iterative
 #'
 #' @description Runs iteratively variational bayes until it suceeds
@@ -384,7 +412,15 @@ vb_iterative = function(model,
   while  (is.null(res) & i < 5) {
     res = tryCatch({
 
-      if(inference_method=="pathfinder")
+      if(inference_method=="pathfinder") {
+        # LNM: cmdstanr calls this function once per path. Beta-binomial
+        # pathfinder keeps CmdStan's default init (NULL); the caller init
+        # for that model is currently unused here.
+        pathfinder_init <-
+          if (identical(model_name, "glm_logistic_normal_multinomial"))
+            sccomp2_lnm_pathfinder_init(data)
+          else
+            NULL
         my_res = model |>
           sample_safe(
             pathfinder_fx,
@@ -392,7 +428,7 @@ vb_iterative = function(model,
             tol_rel_obj = tol_rel_obj,
             output_dir = output_dir,
             seed = seed+i,
-            # init = init,
+            init = pathfinder_init,
             num_paths=50,
             threads = cores,
             single_path_draws = output_samples / 50 ,
@@ -403,6 +439,7 @@ vb_iterative = function(model,
             sig_figs = sig_figs,
             ...
           )
+      }
 
       else if(inference_method=="variational")
         my_res = model |>
