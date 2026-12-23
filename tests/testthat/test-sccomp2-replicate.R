@@ -121,6 +121,106 @@ test_that("sccomp2_generate_quantities exists as the LNM GQ runner", {
   expect_true("output_directory" %in% names(formals(sccomp:::sccomp2_replicate_data)))
 })
 
+test_that("LNM HMC subsets Stan data by declared names and uses sample_safe", {
+  fit_src <- paste(deparse(body(sccomp:::sccomp2_fit_model)), collapse = "\n")
+  expect_true(grepl("names(mod$variables()$data)", fit_src, fixed = TRUE))
+  expect_true(grepl("sample_safe", fit_src, fixed = TRUE))
+  expect_false(grepl("cell_group_names <- NULL", fit_src, fixed = TRUE))
+  expect_false(grepl("sample_names <- NULL", fit_src, fixed = TRUE))
+})
+
+test_that("LNM generated quantities subset Stan data by declared names", {
+  gq_src <- paste(deparse(body(sccomp:::sccomp2_generate_quantities)), collapse = "\n")
+  expect_true(grepl("names(mod$variables()$data)", gq_src, fixed = TRUE))
+  expect_false(grepl("cell_group_names <- NULL", gq_src, fixed = TRUE))
+  expect_false(grepl("sample_names <- NULL", gq_src, fixed = TRUE))
+})
+
+test_that("sccomp2_fit_model HMC passes only declared Stan names", {
+  captured <- NULL
+  local_mocked_bindings(
+    load_model = function(...) {
+      list(
+        variables = function() {
+          list(data = stats::setNames(rep(list(NULL), 2), c("N", "M")))
+        }
+      )
+    },
+    sample_safe = function(model, fx, ...) {
+      captured <<- list(...)
+      "fit"
+    }
+  )
+
+  data_for_model <- list(
+    is_proportion = FALSE,
+    y_proportion = matrix(numeric(), 0, 3),
+    N = 4L,
+    M = 3L,
+    cell_group_names = c("a", "b", "c"),
+    sample_names = c("s1", "s2", "s3", "s4")
+  )
+
+  out <- sccomp:::sccomp2_fit_model(
+    data_for_model = data_for_model,
+    cores = 1,
+    inference_method = "hmc",
+    verbose = FALSE,
+    output_directory = tempfile("sccomp2_fit_"),
+    chains = 1L,
+    output_samples = 10L
+  )
+
+  expect_identical(out, "fit")
+  expect_named(captured$data, c("N", "M"))
+  expect_false("cell_group_names" %in% names(captured$data))
+  expect_false("sample_names" %in% names(captured$data))
+  expect_equal(data_for_model$cell_group_names, c("a", "b", "c"))
+})
+
+test_that("sccomp2_generate_quantities passes only declared Stan names after flag overrides", {
+  captured <- NULL
+  local_mocked_bindings(
+    check_and_install_cmdstanr = function() invisible(NULL),
+    load_model = function(...) {
+      list(
+        variables = function() {
+          list(data = stats::setNames(rep(list(NULL), 3), c("N", "enable_loo", "enable_gof")))
+        }
+      )
+    },
+    sccomp_generate_quantities_pseudochains = function(model, fitted_params, data, ...) {
+      captured <<- data
+      data.frame(.chain = 1L, .iteration = 1L, .draw = 1L)
+    }
+  )
+
+  model_input <- list(
+    N = 2L,
+    enable_loo = 1L,
+    enable_gof = 0L,
+    cell_group_names = c("a", "b", "c"),
+    sample_names = c("s1", "s2")
+  )
+  fitted_params <- matrix(1, nrow = 2, ncol = 1, dimnames = list(NULL, "beta"))
+
+  sccomp:::sccomp2_generate_quantities(
+    data = model_input,
+    fitted_params = fitted_params,
+    enable_loo = FALSE,
+    enable_gof = TRUE,
+    cores = 1,
+    n_chains = 1L
+  )
+
+  expect_named(captured, c("N", "enable_loo", "enable_gof"))
+  expect_equal(captured$enable_loo, 0L)
+  expect_equal(captured$enable_gof, 1L)
+  expect_false("cell_group_names" %in% names(captured))
+  expect_false("sample_names" %in% names(captured))
+  expect_equal(model_input$sample_names, c("s1", "s2"))
+})
+
 test_that(".sccomp2_resolve_output_directory creates dir and prefers output_directory", {
   tmp <- tempfile("sccomp2_gq_out_")
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)

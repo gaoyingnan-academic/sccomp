@@ -4,20 +4,6 @@ functions{
 
   #include common_functions.stan
 
-  array[] int rep_each(array[] int x, int K) {
-    int N = size(x);
-    array[N * K] int y;
-    int pos = 1;
-    for (n in 1:N) {
-      for (k in 1:K) {
-        y[pos] = x[n];
-        pos += 1;
-      }
-    }
-    return y;
-  }
-
-
     real abundance_variability_regression(
       row_vector variability,
       row_vector abundance,

@@ -46,6 +46,12 @@ test_that("init warm-start passes the proportion fit object to the count step", 
   expect_identical(formals(sccomp2_fit_model)$init, 0)
 })
 
+test_that("LNM draw-file cleanup removes an empty draws directory", {
+  estimate_src <- paste(deparse(body(sccomp2_estimate)), collapse = "\n")
+  expect_true(grepl("remove_draw_directory_if_empty", estimate_src, fixed = TRUE))
+  expect_true(grepl("cleanup_failed_portable_draws", estimate_src, fixed = TRUE))
+})
+
 test_that("init warm-start leaves prior means and SDs unchanged", {
   tables <- list(
     alpha_shift = mk_summary(1.25),
