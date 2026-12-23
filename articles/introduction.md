@@ -328,13 +328,11 @@ sccomp_result =
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 2.155 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 2.0 seconds.
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 2.163 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 2.0 seconds.
 
 ### Visualization and Summary Plots
 
@@ -358,8 +356,7 @@ sccomp_result |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 0.1 seconds.
 
     ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
     ## generated_proportions), : Ignoring unknown parameters:
@@ -379,18 +376,15 @@ sccomp_result |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.528 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 0.5 seconds.
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.531 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 0.5 seconds.
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 0.1 seconds.
 
     ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
     ## generated_proportions), : Ignoring unknown parameters:
@@ -420,8 +414,7 @@ sccomp_result |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 0.1 seconds.
 
     ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
     ## generated_proportions), : Ignoring unknown parameters:
@@ -445,8 +438,7 @@ sccomp_result |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.107 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 0.1 seconds.
 
     ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
     ## generated_proportions), : Ignoring unknown parameters:
@@ -606,8 +598,7 @@ res |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.924 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 0.9 seconds.
 
     ## Warning: `position_jitterdodge()` requires non-overlapping x intervals.
     ## `position_jitterdodge()` requires non-overlapping x intervals.
@@ -892,8 +883,7 @@ res |>
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.099 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 0.1 seconds.
 
     ## # A tibble: 30 × 2
     ##    cell_group           statement                                
@@ -1013,9 +1003,9 @@ loo_compare(
 )
 ```
 
-    ##   model elpd_diff se_diff p_worse diag_diff      diag_elpd
-    ##  model1       0.0     0.0      NA           9 k_psis > 0.7
-    ##  model2     -78.3    11.1    1.00           7 k_psis > 0.7
+    ##   model elpd_diff se_diff p_worse diag_diff       diag_elpd
+    ##  model1       0.0     0.0      NA           10 k_psis > 0.7
+    ##  model2     -78.8    11.0    1.00            7 k_psis > 0.7
 
 ### Differential Variability Analysis
 
@@ -1081,8 +1071,7 @@ plots = res |> sccomp_test() |> plot()
 
     ## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...
     ## 
-    ## Chain 1  Elapsed Time: 0.09 seconds (Generated Quantities) 
-    ## Chain 1 finished in 0.0 seconds.
+    ## Chain 1 finished in 0.1 seconds.
 
     ## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),
     ## generated_proportions), : Ignoring unknown parameters:
@@ -1212,25 +1201,25 @@ sessionInfo()
     ## [1] stats     graphics  grDevices utils     datasets  methods   base     
     ## 
     ## other attached packages:
-    ##  [1] bayesplot_1.17.0.9000 posterior_1.8.1       cmdstanr_0.9.0       
+    ##  [1] bayesplot_1.17.0.9000 posterior_1.8.1       cmdstanr_1.0.0       
     ##  [4] loo_2.10.1.9000       tidyr_1.3.2           forcats_1.0.1        
-    ##  [7] ggplot2_4.0.5         sccomp_2.5.7          instantiate_0.2.4    
+    ##  [7] ggplot2_4.0.5         sccomp_2.5.8          instantiate_0.2.4    
     ## [10] dplyr_1.2.1          
     ## 
     ## loaded via a namespace (and not attached):
     ##  [1] rlang_1.3.0                 magrittr_2.0.5             
-    ##  [3] otel_0.3.0                  matrixStats_1.5.0          
+    ##  [3] otel_0.3.0                  matrixStats_1.6.0          
     ##  [5] compiler_4.6.2              mgcv_1.9-4                 
-    ##  [7] reshape2_1.4.5              systemfonts_1.3.5          
+    ##  [7] reshape2_1.4.5              systemfonts_1.3.6          
     ##  [9] callr_3.8.0                 vctrs_0.7.4                
     ## [11] stringr_1.6.0               pkgconfig_2.0.3            
     ## [13] crayon_1.5.3                fastmap_1.2.0              
     ## [15] backports_1.5.1             XVector_0.54.0             
     ## [17] labeling_0.4.3              utf8_1.2.6                 
-    ## [19] rmarkdown_2.32              tzdb_0.5.0                 
+    ## [19] rmarkdown_2.33              tzdb_0.5.0                 
     ## [21] ps_1.9.3                    ragg_1.6.0                 
-    ## [23] purrr_1.2.2                 xfun_0.63                  
-    ## [25] cachem_1.1.0                jsonlite_2.0.0             
+    ## [23] purrr_1.3.0                 xfun_0.64                  
+    ## [25] cachem_1.1.0                jsonlite_2.1.0             
     ## [27] DelayedArray_0.40.0         parallel_4.6.2             
     ## [29] R6_2.6.1                    bslib_0.12.0               
     ## [31] stringi_1.8.9               RColorBrewer_1.1-3         
@@ -1242,7 +1231,7 @@ sessionInfo()
     ## [43] Matrix_1.7-6                splines_4.6.2              
     ## [45] tidyselect_1.2.1            abind_1.4-8                
     ## [47] yaml_2.3.12                 codetools_0.2-20           
-    ## [49] processx_3.10.0             listenv_1.1.0              
+    ## [49] processx_3.10.0             listenv_1.2.0              
     ## [51] plyr_1.8.9                  lattice_0.23-1             
     ## [53] tibble_3.3.1                Biobase_2.74.1             
     ## [55] withr_3.0.3                 S7_1.0.1                   
@@ -1253,16 +1242,16 @@ sessionInfo()
     ## [65] distributional_0.9.0        generics_0.1.4             
     ## [67] sp_2.2-4                    S4Vectors_0.52.1           
     ## [69] hms_1.1.4                   scales_1.4.0               
-    ## [71] globals_0.20.0              glue_1.8.1                 
+    ## [71] globals_0.21.0              glue_1.8.1                 
     ## [73] tools_4.6.2                 data.table_1.18.6.1        
     ## [75] ggside_0.4.1                fs_2.1.0                   
     ## [77] dotCall64_1.2               grid_4.6.2                 
     ## [79] SingleCellExperiment_1.36.0 nlme_3.1-171               
     ## [81] patchwork_1.3.2             cli_3.6.6                  
     ## [83] textshaping_1.1.0           spam_2.11-4                
-    ## [85] S4Arrays_1.14.0             gtable_0.3.6               
+    ## [85] S4Arrays_1.14.3             gtable_0.3.6               
     ## [87] sass_0.5.0                  digest_0.6.39              
-    ## [89] progressr_1.1.0             BiocGenerics_0.60.1        
+    ## [89] progressr_1.2.0             BiocGenerics_0.60.1        
     ## [91] SparseArray_1.14.0          ggrepel_0.9.8              
     ## [93] htmlwidgets_1.6.4           SeuratObject_5.4.0         
     ## [95] farver_2.1.2                htmltools_0.5.9            

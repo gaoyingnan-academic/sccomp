@@ -58,7 +58,7 @@ https://doi.org/10.1073/pnas.2203828120 (2023).
 ``` r
 # Clear the default sccomp cache directory
 clear_stan_model_cache()
-#> Cache does not exist: /home/runner/.sccomp_models
+#> Cache deleted: /home/runner/.sccomp_models
 
 # Clear a specific cache directory
 clear_stan_model_cache("path/to/custom/cache")

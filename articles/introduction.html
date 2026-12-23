@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">sccomp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.5.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.5.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,7 +59,7 @@
                         <h4 data-toc-skip class="author">Stefano
 Mangiola</h4>
             
-            <h4 data-toc-skip class="date">2026-12-11</h4>
+            <h4 data-toc-skip class="date">2026-12-23</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/MangiolaLaboratory/sccomp/blob/master/vignettes/introduction.Rmd" class="external-link"><code>vignettes/introduction.Rmd</code></a></small>
       <div class="d-none name"><code>introduction.Rmd</code></div>
@@ -607,12 +607,10 @@ exclude them from the estimation.</p>
 <span>  <span class="fu"><a href="../reference/sccomp_test.html">sccomp_test</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 2.155 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 2.0 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 2.163 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 2.0 seconds.</span></span></code></pre>
 </div>
 <div class="section level3">
 <h3 id="visualization-and-summary-plots">Visualization and Summary Plots<a class="anchor" aria-label="anchor" href="#visualization-and-summary-plots"></a>
@@ -631,8 +629,7 @@ significant associations for composition and/or variability.</p>
 <span>  <span class="fu"><a href="../reference/sccomp_boxplot.html">sccomp_boxplot</a></span><span class="op">(</span>factor <span class="op">=</span> <span class="st">"type"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 0.1 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),</span></span>
 <span><span class="co">## generated_proportions), : Ignoring unknown parameters:</span></span>
 <span><span class="co">## `median.linewidth`</span></span></code></pre>
@@ -645,16 +642,13 @@ significantly impact the proportions.</p>
 <span>  <span class="fu"><a href="../reference/sccomp_boxplot.html">sccomp_boxplot</a></span><span class="op">(</span>factor <span class="op">=</span> <span class="st">"type"</span>, remove_unwanted_effects <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 0.528 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 0.5 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 0.531 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 0.5 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 0.1 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),</span></span>
 <span><span class="co">## generated_proportions), : Ignoring unknown parameters:</span></span>
 <span><span class="co">## `median.linewidth`</span></span></code></pre>
@@ -676,8 +670,7 @@ labels showing FDR values or other statistics:</p>
 <span>             size <span class="op">=</span> <span class="fl">2</span>, alpha <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 0.105 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 0.1 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),</span></span>
 <span><span class="co">## generated_proportions), : Ignoring unknown parameters:</span></span>
 <span><span class="co">## `median.linewidth`</span></span></code></pre>
@@ -694,8 +687,7 @@ labels showing FDR values or other statistics:</p>
 <span>             size <span class="op">=</span> <span class="fl">2</span>, alpha <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 0.107 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 0.1 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),</span></span>
 <span><span class="co">## generated_proportions), : Ignoring unknown parameters:</span></span>
 <span><span class="co">## `median.linewidth`</span></span></code></pre>
@@ -819,8 +811,7 @@ is the posterior predictive trend.</p>
 <span>  <span class="fu"><a href="../reference/sccomp_scatterplot.html">sccomp_scatterplot</a></span><span class="op">(</span>factor <span class="op">=</span> <span class="st">"continuous_covariate"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 0.924 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 0.9 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## Warning: `position_jitterdodge()` requires non-overlapping <span style="color: #00BB00;">x</span> intervals.</span></span>
 <span><span class="co">## `position_jitterdodge()` requires non-overlapping <span style="color: #00BB00;">x</span> intervals.</span></span>
 <span><span class="co">## `position_jitterdodge()` requires non-overlapping <span style="color: #00BB00;">x</span> intervals.</span></span>
@@ -1074,8 +1065,7 @@ are categories.</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">cell_group</span>, <span class="va">statement</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 0.099 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 0.1 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## <span style="color: #949494;"># A tibble: 30 × 2</span></span></span>
 <span><span class="co">##    cell_group           statement                                </span></span>
 <span><span class="co">##    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                <span style="color: #949494; font-style: italic;">&lt;glue&gt;</span>                                   </span></span>
@@ -1187,9 +1177,9 @@ one, the one with factor association, is better than model two.</p>
 <span>   <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">model_with_factor_association</span>, <span class="st">"fit"</span><span class="op">)</span><span class="op">$</span><span class="fu">loo</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>   <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">model_without_association</span>, <span class="st">"fit"</span><span class="op">)</span><span class="op">$</span><span class="fu">loo</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##   model elpd_diff se_diff p_worse diag_diff      diag_elpd</span></span>
-<span><span class="co">##  model1       0.0     0.0      NA           9 k_psis &gt; 0.7</span></span>
-<span><span class="co">##  model2     -78.3    11.1    1.00           7 k_psis &gt; 0.7</span></span></code></pre>
+<pre><code><span><span class="co">##   model elpd_diff se_diff p_worse diag_diff       diag_elpd</span></span>
+<span><span class="co">##  model1       0.0     0.0      NA           10 k_psis &gt; 0.7</span></span>
+<span><span class="co">##  model2     -78.8    11.0    1.00            7 k_psis &gt; 0.7</span></span></code></pre>
 </div>
 <div class="section level3">
 <h3 id="differential-variability-analysis">Differential Variability Analysis<a class="anchor" aria-label="anchor" href="#differential-variability-analysis"></a>
@@ -1247,8 +1237,7 @@ and so test differences in variability</p>
 <code class="sourceCode R"><span><span class="va">plots</span> <span class="op">=</span> <span class="va">res</span> <span class="op">|&gt;</span> <span class="fu"><a href="../reference/sccomp_test.html">sccomp_test</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Running standalone generated quantities after 1 MCMC chain, with 1 thread(s) per chain...</span></span>
 <span><span class="co">## </span></span>
-<span><span class="co">## Chain 1  Elapsed Time: 0.09 seconds (Generated Quantities) </span></span>
-<span><span class="co">## Chain 1 finished in 0.0 seconds.</span></span></code></pre>
+<span><span class="co">## Chain 1 finished in 0.1 seconds.</span></span></code></pre>
 <pre><code><span><span class="co">## Warning in stat_summary(aes(!!as.symbol(factor_of_interest),</span></span>
 <span><span class="co">## generated_proportions), : Ignoring unknown parameters:</span></span>
 <span><span class="co">## `median.linewidth`</span></span></code></pre>
@@ -1350,25 +1339,25 @@ with probability 1.</p>
 <span><span class="co">## [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## other attached packages:</span></span>
-<span><span class="co">##  [1] bayesplot_1.17.0.9000 posterior_1.8.1       cmdstanr_0.9.0       </span></span>
+<span><span class="co">##  [1] bayesplot_1.17.0.9000 posterior_1.8.1       cmdstanr_1.0.0       </span></span>
 <span><span class="co">##  [4] loo_2.10.1.9000       tidyr_1.3.2           forcats_1.0.1        </span></span>
-<span><span class="co">##  [7] ggplot2_4.0.5         sccomp_2.5.7          instantiate_0.2.4    </span></span>
+<span><span class="co">##  [7] ggplot2_4.0.5         sccomp_2.5.8          instantiate_0.2.4    </span></span>
 <span><span class="co">## [10] dplyr_1.2.1          </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## loaded via a namespace (and not attached):</span></span>
 <span><span class="co">##  [1] rlang_1.3.0                 magrittr_2.0.5             </span></span>
-<span><span class="co">##  [3] otel_0.3.0                  matrixStats_1.5.0          </span></span>
+<span><span class="co">##  [3] otel_0.3.0                  matrixStats_1.6.0          </span></span>
 <span><span class="co">##  [5] compiler_4.6.2              mgcv_1.9-4                 </span></span>
-<span><span class="co">##  [7] reshape2_1.4.5              systemfonts_1.3.5          </span></span>
+<span><span class="co">##  [7] reshape2_1.4.5              systemfonts_1.3.6          </span></span>
 <span><span class="co">##  [9] callr_3.8.0                 vctrs_0.7.4                </span></span>
 <span><span class="co">## [11] stringr_1.6.0               pkgconfig_2.0.3            </span></span>
 <span><span class="co">## [13] crayon_1.5.3                fastmap_1.2.0              </span></span>
 <span><span class="co">## [15] backports_1.5.1             XVector_0.54.0             </span></span>
 <span><span class="co">## [17] labeling_0.4.3              utf8_1.2.6                 </span></span>
-<span><span class="co">## [19] rmarkdown_2.32              tzdb_0.5.0                 </span></span>
+<span><span class="co">## [19] rmarkdown_2.33              tzdb_0.5.0                 </span></span>
 <span><span class="co">## [21] ps_1.9.3                    ragg_1.6.0                 </span></span>
-<span><span class="co">## [23] purrr_1.2.2                 xfun_0.63                  </span></span>
-<span><span class="co">## [25] cachem_1.1.0                jsonlite_2.0.0             </span></span>
+<span><span class="co">## [23] purrr_1.3.0                 xfun_0.64                  </span></span>
+<span><span class="co">## [25] cachem_1.1.0                jsonlite_2.1.0             </span></span>
 <span><span class="co">## [27] DelayedArray_0.40.0         parallel_4.6.2             </span></span>
 <span><span class="co">## [29] R6_2.6.1                    bslib_0.12.0               </span></span>
 <span><span class="co">## [31] stringi_1.8.9               RColorBrewer_1.1-3         </span></span>
@@ -1380,7 +1369,7 @@ with probability 1.</p>
 <span><span class="co">## [43] Matrix_1.7-6                splines_4.6.2              </span></span>
 <span><span class="co">## [45] tidyselect_1.2.1            abind_1.4-8                </span></span>
 <span><span class="co">## [47] yaml_2.3.12                 codetools_0.2-20           </span></span>
-<span><span class="co">## [49] processx_3.10.0             listenv_1.1.0              </span></span>
+<span><span class="co">## [49] processx_3.10.0             listenv_1.2.0              </span></span>
 <span><span class="co">## [51] plyr_1.8.9                  lattice_0.23-1             </span></span>
 <span><span class="co">## [53] tibble_3.3.1                Biobase_2.74.1             </span></span>
 <span><span class="co">## [55] withr_3.0.3                 S7_1.0.1                   </span></span>
@@ -1391,16 +1380,16 @@ with probability 1.</p>
 <span><span class="co">## [65] distributional_0.9.0        generics_0.1.4             </span></span>
 <span><span class="co">## [67] sp_2.2-4                    S4Vectors_0.52.1           </span></span>
 <span><span class="co">## [69] hms_1.1.4                   scales_1.4.0               </span></span>
-<span><span class="co">## [71] globals_0.20.0              glue_1.8.1                 </span></span>
+<span><span class="co">## [71] globals_0.21.0              glue_1.8.1                 </span></span>
 <span><span class="co">## [73] tools_4.6.2                 data.table_1.18.6.1        </span></span>
 <span><span class="co">## [75] ggside_0.4.1                fs_2.1.0                   </span></span>
 <span><span class="co">## [77] dotCall64_1.2               grid_4.6.2                 </span></span>
 <span><span class="co">## [79] SingleCellExperiment_1.36.0 nlme_3.1-171               </span></span>
 <span><span class="co">## [81] patchwork_1.3.2             cli_3.6.6                  </span></span>
 <span><span class="co">## [83] textshaping_1.1.0           spam_2.11-4                </span></span>
-<span><span class="co">## [85] S4Arrays_1.14.0             gtable_0.3.6               </span></span>
+<span><span class="co">## [85] S4Arrays_1.14.3             gtable_0.3.6               </span></span>
 <span><span class="co">## [87] sass_0.5.0                  digest_0.6.39              </span></span>
-<span><span class="co">## [89] progressr_1.1.0             BiocGenerics_0.60.1        </span></span>
+<span><span class="co">## [89] progressr_1.2.0             BiocGenerics_0.60.1        </span></span>
 <span><span class="co">## [91] SparseArray_1.14.0          ggrepel_0.9.8              </span></span>
 <span><span class="co">## [93] htmlwidgets_1.6.4           SeuratObject_5.4.0         </span></span>
 <span><span class="co">## [95] farver_2.1.2                htmltools_0.5.9            </span></span>
