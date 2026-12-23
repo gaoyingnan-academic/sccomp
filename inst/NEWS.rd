@@ -1,6 +1,14 @@
 \name{NEWS}
 \title{News for Package \pkg{sccomp}}
 
+\section{News in version 3.0.0}{
+\itemize{
+    \item This LNM development line is versioned 3.0.0 so it does not share the 2.5.8 number used on master.
+    \item LNM pathfinder now initialises \code{diag_tV_raw} and \code{offdiag_tV_raw} at 0 on every path. Other unconstrained parameters keep CmdStan's default \code{[-2, 2]} draws so the paths stay diverse. The init is a function that cmdstanr calls once per path.
+    \item LNM HMC and generated quantities now pass only declared Stan data names, matching the \pkg{CmdStanR} 1.0 fit path. LNM HMC also reloads a missing or out-of-date compiled executable.
+    \item LNM draw-file cleanup now removes the Stan draws directory after the draw files are deleted.
+}}
+
 \section{News in version 2.5.8}{
 \itemize{
     \item Stan calls and their helpers now comply with \pkg{CmdStanR} 1.0: models are loaded with \code{cmdstan_model()}, pathfinder uses \code{threads}, variational inference uses \code{draws}, and only declared Stan data names are passed.
@@ -8,7 +16,6 @@
     \item Random-effect Cholesky factors are initialised to the identity matrix.
     \item Portable fits now remove the Stan draws directory after the draw files are deleted.
     \item Update package dependencies: Suggests, Imports, C++17, and the LICENSE declaration.
-    \item LNM pathfinder now initialises \code{diag_tV_raw} and \code{offdiag_tV_raw} at 0 on every path. Other unconstrained parameters keep CmdStan's default \code{[-2, 2]} draws so the paths stay diverse. The init is a function that cmdstanr calls once per path.
 }}
 
 \section{News in version 2.5.7}{

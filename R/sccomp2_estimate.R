@@ -153,6 +153,14 @@ sccomp2_estimate <- function(.data,
 
   two_step_warmstart <- match.arg(two_step_warmstart)
 
+  draw_files_before <- draw_directory_snapshot(output_directory)
+  portable_draws_cleaned <- FALSE
+  on.exit({
+    if (isTRUE(cleanup_draw_files) && !isTRUE(portable_draws_cleaned)) {
+      cleanup_failed_portable_draws(output_directory, draw_files_before)
+    }
+  }, add = TRUE)
+
   if (!is.data.frame(.data)) {
     stop("sccomp2 says: `.data` must be a data frame / tibble. ",
          "Convert Seurat / SCE metadata to a count table first.")
@@ -328,6 +336,8 @@ sccomp2_estimate <- function(.data,
         ))
       }
     }
+    remove_draw_directory_if_empty(output_directory)
+    portable_draws_cleaned <- TRUE
   }
 
   estimate_tibble <- tibble::tibble() |>
@@ -871,13 +881,14 @@ sccomp2_fit_model <- function(data_for_model,
       min(data_for_model$y_proportion[data_for_model$y_proportion > 0])
   }
 
-  # Drop book-keeping fields Stan does not know
-  stan_data <- data_for_model
-  stan_data$cell_group_names <- NULL
-  stan_data$sample_names <- NULL
+  # Keep R-side bookkeeping on data_for_model. Pass only names the
+  # compiled model declares, matching the beta-binomial cmdstanr 1.0 path.
+  stan_data <- data_for_model[names(mod$variables()$data)]
 
   if (inference_method == "hmc") {
-    mod$sample(
+    sample_safe(
+      mod,
+      sample_fx,
       data = stan_data,
       chains = chains,
       parallel_chains = chains,

@@ -468,8 +468,9 @@ sccomp_bb_generate_quantities <- function(.data = NULL,
 #' \code{cores > n_chains}).
 #'
 #' @param .data A \code{sccomp2_tbl} from [sccomp2_estimate()].
-#' @param data Stan data list; default \code{attr(.data, "model_input")}
-#'   with bookkeeping fields stripped.
+#' @param data Stan data list; default \code{attr(.data, "model_input")}.
+#'   The list passed to Stan is subset to names the GQ model declares;
+#'   bookkeeping fields stay on the stored \code{model_input}.
 #' @param fitted_params Optional draws override; default
 #'   \code{attr(.data, "fit")}.
 #' @param enable_loo,enable_gof If not \code{NULL}, override the
@@ -525,10 +526,7 @@ sccomp2_generate_quantities <- function(.data = NULL,
     }
   }
 
-  # Book-keeping fields are not in the Stan data block
   data <- as.list(data)
-  data$cell_group_names <- NULL
-  data$sample_names <- NULL
 
   if (!is.null(enable_loo)) {
     data$enable_loo <- as.integer(enable_loo)
@@ -551,6 +549,10 @@ sccomp2_generate_quantities <- function(.data = NULL,
     threads = 1L,
     cache_dir = cache_stan_model
   )
+
+  # Subset after flag overrides. Keep cell_group_names / sample_names on
+  # the stored model_input; drop them only on the list passed to Stan.
+  data <- data[names(mod$variables()$data)]
 
   sccomp_generate_quantities_pseudochains(
     model = mod,

@@ -18,6 +18,11 @@ test_that("CmdStan launch wrappers close the processx supervisor", {
   expect_true(grepl("kill_cmdstan_supervisor", fit_body, fixed = TRUE))
   expect_false(grepl("closeAllConnections", fit_body, fixed = TRUE))
   expect_false(grepl("supervise = FALSE", fit_body, fixed = TRUE))
+
+  lnm_hmc_body <- paste(deparse(body(sccomp2_fit_model)), collapse = "\n")
+  expect_true(grepl("sample_safe", lnm_hmc_body, fixed = TRUE))
+  expect_true(grepl("sample_fx", lnm_hmc_body, fixed = TRUE))
+  expect_false(grepl("mod$sample(", lnm_hmc_body, fixed = TRUE))
 })
 
 test_that("kill_cmdstan_supervisor closes supervisor fifos left by a supervised process", {
