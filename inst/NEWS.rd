@@ -3,7 +3,11 @@
 
 \section{News in version 2.5.8}{
 \itemize{
-    \item Fixed Stan model loading for \pkg{cmdstanr} \code{1.0.0}: \code{load_model()} now calls \code{cmdstanr::cmdstan_model()} directly instead of \code{instantiate::stan_package_model()}. instantiate \code{0.2.3} always forwards \code{compile=} (removed in cmdstanr 1.0.0) into \code{cmdstan_model()}, so omitting \code{compile=} from the sccomp call is not enough. \code{sample_safe()} recreates the model via \code{cmdstan_model()} instead of the removed \code{CmdStanModel} compile method. No instantiate version bump required.
+    \item Stan calls and their helpers now comply with \pkg{CmdStanR} 1.0: models are loaded with \code{cmdstan_model()}, pathfinder uses \code{threads}, variational inference uses \code{draws}, and only declared Stan data names are passed.
+    \item Cached Stan models are reused when the compiled executable is still current.
+    \item Random-effect Cholesky factors are initialised to the identity matrix.
+    \item Portable fits now remove the Stan draws directory after the draw files are deleted.
+    \item Update package dependencies: Suggests, Imports, C++17, and the LICENSE declaration.
 }}
 
 \section{News in version 2.5.7}{
